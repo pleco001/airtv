@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="에어TV">
+<meta name="theme-color" content="#0e1014">
+<title>에어TV 모바일</title>
+<meta name="claude:search" content="아이폰 사파리용 TV 채널 바로가기와 동영상 플레이어. 채널 버튼을 눌러 방송 사이트를 열고, 자주 가는 링크를 추가하거나 지우고, 휴대폰에 있는 영상을 골라 이어 보기·속도 조절·화면 속 화면으로 재생한다. 어두운 TV 리모컨 느낌의 화면.">
+<style>
+/* VOICE: 조용한 밤의 TV 리모컨 — 큰 버튼, 적은 글자
+   IDEA: 손에 쥔 리모컨. 채널 버튼판 + 작은 화면
+   PICTURE: 채널 버튼 격자 자체 / 플레이어 탭에선 영상 화면
+   COLOUR: 깊은 먹색 바탕, 신호등 파랑 #3b6cf6 하나, 녹화 빨강은 위험 표시에만
+   TYPE: Pretendard 계열 대신 Noto Sans KR, 굵은 버튼 글자 / LAYOUT: 위 탭 → 버튼판 한 열 흐름, 엄지 닿는 아래쪽에 주 조작 */
+:root{color-scheme:light dark;--bg:light-dark(#f2f3f6,#0e1014);--card:light-dark(#ffffff,#171a20);--line:light-dark(#dde0e6,#262a33);--ink:light-dark(#14161a,#eceef2);--mute:light-dark(#646a76,#8b919d);--acc:#3b6cf6;--red:#e0443e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",-apple-system,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+input[type=text],input[type=url]{width:100%;height:46px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 8px;display:flex;align-items:center;gap:10px}
+header h1{font-size:22px;font-weight:900;margin:0;flex:1;letter-spacing:-.02em}
+header h1 i{font-style:normal;color:var(--acc)}
+.tabs{display:flex;gap:6px;padding:0 16px 10px;position:sticky;top:58px;z-index:5;background:var(--bg)}
+.tabs button{flex:1;font-weight:700;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header><h1>에어<i>TV</i> 모바일</h1><button id="editBtn" aria-pressed="false">편집</button></header>
+<div class="tabs" role="tablist">
+  <button role="tab" id="tCh" aria-selected="true">📺 채널</button>
+  <button role="tab" id="tPl" aria-selected="false">▶ 내 영상</button>
+</div>
+
+<style>
+main{padding:0 16px 120px;max-width:720px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ch{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:96px;padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;overflow:hidden}
+.ch b{font-size:17px;line-height:1.25;word-break:keep-all}
+.ch small{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch .dot{position:absolute;top:12px;left:12px;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:900;font-size:14px;color:#fff}
+.ch:active{transform:scale(.98)}
+.ed{position:absolute;top:8px;right:8px;display:none;gap:4px}
+body.editing .ed{display:flex}
+body.editing .ch{pointer-events:none}
+body.editing .ed button{pointer-events:auto;min-height:34px;min-width:34px;padding:0 8px;border-radius:9px;font-size:14px}
+.ed .x{color:var(--red)}
+.add{margin-top:14px;padding:14px;border-radius:16px;background:var(--card);border:1px dashed var(--line);display:none;gap:8px;flex-direction:column}
+body.editing .add{display:flex}
+.add .r{display:flex;gap:8px}
+.yt{margin-top:18px;padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.yt h2,.sec{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:700}
+.yt .r{display:flex;gap:8px}
+.r>button{flex:none;white-space:nowrap}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.frame{margin-top:10px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+.frame iframe{width:100%;height:100%;border:0}
+</style>
+<main>
+<section id="pCh">
+  <div class="grid" id="grid"></div>
+  <div class="add">
+    <b>새 링크 추가</b>
+    <input type="text" id="nName" placeholder="버튼 이름 (예: 테레토 실시간)" autocomplete="off">
+    <div class="r"><input type="url" id="nUrl" placeholder="https://사이트 주소" autocomplete="off" inputmode="url"><button class="pri" id="addBtn">추가</button></div>
+    <button id="resetBtn">기본 채널로 되돌리기</button>
+  </div>
+  <div class="yt">
+    <h2>유튜브 링크 열기</h2>
+    <div class="r"><input type="url" id="ytUrl" placeholder="유튜브 링크 붙여넣기" inputmode="url" autocomplete="off"><button class="pri" id="ytGo">열기</button></div>
+    <div class="frame hide" id="ytFrame"></div>
+    <p class="note" id="ytNote">링크를 붙여 넣고 열기를 누르면 유튜브에서 재생됩니다. 자주 보는 채널은 편집에서 버튼으로 추가해 두세요.</p>
+  </div>
+</section>
+
+<style>
+.pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:42vh;border-radius:20px;border:2px dashed var(--line);background:var(--card);text-align:center;padding:24px}
+.pick .big{font-size:56px;line-height:1}
+.pick label{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;border-radius:14px;background:var(--acc);color:#fff;font-weight:700;cursor:pointer}
+.pick p{margin:0;color:var(--mute);font-size:14px;max-width:30em}
+.stage{position:relative;background:#000;border-radius:16px;overflow:hidden}
+.stage video{display:block;width:100%;max-height:62vh;background:#000}
+.au{display:none;position:absolute;inset:0;place-items:center;color:#8b919d;font-size:64px;pointer-events:none}
+.now{margin:10px 0 2px;font-weight:700;font-size:17px;word-break:break-all}
+.ctl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+.ctl button{padding:0;font-size:15px}
+.ctl button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.spd{display:flex;gap:6px;margin-top:6px}
+.spd button{flex:1;padding:0;font-size:14px}
+.spd button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{margin-top:16px;display:flex;flex-direction:column;gap:6px}
+.it{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);text-align:left;width:100%}
+.it.on{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.it span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it em{font-style:normal;color:var(--mute);font-size:13px;white-space:nowrap}
+.more{display:flex;gap:8px;margin-top:10px}
+.more label{flex:1;display:grid;place-items:center;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px}
+</style>
+<section id="pPl" class="hide">
+  <div class="pick" id="pick">
+    <div class="big">🎞</div>
+    <label for="file">영상 고르기</label>
+    <input type="file" id="file" accept="video/*,audio/*" multiple class="hide">
+    <p>아이폰 ‘파일’이나 사진 앱의 영상을 고르세요. 여러 개를 고르면 차례로 재생합니다. PC 앱에서 받은 영상을 아이폰 ‘파일’ 앱으로 옮겨 두면 여기서 볼 수 있습니다.</p>
+  </div>
+  <div id="player" class="hide">
+    <div class="stage"><video id="v" controls playsinline webkit-playsinline preload="metadata"></video><div class="au" id="au">♪</div></div>
+    <div class="now" id="now"></div>
+    <div class="ctl">
+      <button id="bPrev" aria-label="이전 영상">⏮</button>
+      <button id="bBack" aria-label="10초 뒤로">↺10</button>
+      <button id="bPlay" aria-label="재생/일시정지">▶</button>
+      <button id="bFwd" aria-label="10초 앞으로">10↻</button>
+      <button id="bNext" aria-label="다음 영상">⏭</button>
+    </div>
+    <div class="ctl" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <button id="bPip">🗗 화면 속 화면</button>
+      <button id="bLoop">🔁 반복</button>
+      <button id="bAuto" class="on">⏩ 연속</button>
+    </div>
+    <div class="spd" id="spd"></div>
+    <div class="list" id="list"></div>
+    <div class="more"><label for="file2">＋ 영상 더 고르기</label><input type="file" id="file2" accept="video/*,audio/*" multiple class="hide"></div>
+    <p class="note">보던 위치는 이 아이폰에 기억되어, 같은 영상을 다시 고르면 이어서 재생합니다. 고른 목록은 페이지를 닫으면 비워집니다.</p>
+  </div>
+</section>
+</main>
+
+<style>
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:20}
+.toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let tT;const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>el.classList.remove('show'),1600)};
+const host=u=>{try{return new URL(u).host.replace(/^www\./,'')}catch{return ''}};
+const norm=u=>{u=u.trim();if(!u)return'';if(!/^https?:\/\//i.test(u))u='https://'+u;return u};
+// 다른 사이트를 페이지 안에 띄울 수 있는지 (직접 올린 페이지면 가능, 링크 미리보기 틀 안이면 불가)
+const embedOK=window.top===window;
+
+// ---------- 채널 ----------
+const DEF=[
+  {name:'TVer 실시간',url:'https://tver.jp/live'},
+  {name:'TVer 홈',url:'https://tver.jp/'},
+  {name:'네트모테레토',url:'https://video.tv-tokyo.co.jp/'},
+  {name:'테레토 실시간 안내',url:'https://www.tv-tokyo.co.jp/tx-realtime/'},
+  {name:'NHK+',url:'https://plus.nhk.jp/'},
+  {name:'유튜브',url:'https://m.youtube.com/'}
+];
+const COLORS=['#3b6cf6','#e0443e','#14a37f','#d98a12','#8a5cf6','#0f8fb3','#c2417a'];
+let chs=store.get('airtv.channels',null)||DEF.slice();
+function saveCh(){store.set('airtv.channels',chs)}
+function renderCh(){
+  $('grid').innerHTML=chs.map((c,i)=>`<a class="ch" href="${esc(c.url)}" target="_blank" rel="noopener">
+    <span class="dot" style="background:${COLORS[i%COLORS.length]}">${esc((c.name||'?').trim().charAt(0))}</span>
+    <b>${esc(c.name)}</b><small>${esc(host(c.url))}</small>
+    <span class="ed"><button data-up="${i}" aria-label="앞으로">‹</button><button data-dn="${i}" aria-label="뒤로">›</button><button class="x" data-del="${i}" aria-label="삭제">✕</button></span></a>`).join('')
+    ||'<p class="note">버튼이 없습니다. 편집에서 링크를 추가하세요.</p>';
+}
+$('grid').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;e.preventDefault();
+  const i=+(b.dataset.up??b.dataset.dn??b.dataset.del);
+  if(b.dataset.del!=null){const [x]=chs.splice(i,1);toast(`‘${x.name}’ 삭제`)}
+  else if(b.dataset.up!=null&&i>0)[chs[i-1],chs[i]]=[chs[i],chs[i-1]];
+  else if(b.dataset.dn!=null&&i<chs.length-1)[chs[i+1],chs[i]]=[chs[i],chs[i+1]];
+  saveCh();renderCh();
+});
+function addCh(){
+  const u=norm($('nUrl').value);if(!u){$('nUrl').focus();return}
+  const n=$('nName').value.trim()||host(u)||'새 링크';
+  chs.push({name:n,url:u});saveCh();renderCh();$('nName').value='';$('nUrl').value='';toast(`‘${n}’ 추가`);
+}
+$('addBtn').onclick=addCh;
+$('nUrl').addEventListener('keydown',e=>{if(e.key==='Enter')addCh()});
+$('resetBtn').onclick=()=>{chs=DEF.slice();saveCh();renderCh();toast('기본 채널로 되돌렸습니다')};
+$('editBtn').onclick=()=>{const on=!document.body.classList.contains('editing');document.body.classList.toggle('editing',on);$('editBtn').textContent=on?'완료':'편집';$('editBtn').setAttribute('aria-pressed',on);if(on&&!$('pCh').classList.contains('hide'))$('nName').focus()};
+renderCh();
+
+// 유튜브 링크
+const ytId=u=>{const m=u.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/);return m&&m[1]};
+$('ytGo').onclick=()=>{
+  const u=norm($('ytUrl').value),id=ytId(u);
+  if(!u){$('ytUrl').focus();return}
+  if(id&&embedOK){
+    $('ytFrame').classList.remove('hide');
+    $('ytFrame').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?playsinline=1&autoplay=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+    $('ytNote').textContent='영상 오른쪽 아래의 전체화면이나 화면 속 화면 버튼도 쓸 수 있습니다.';
+  }else{
+    const a=document.createElement('a');a.href=id?`https://www.youtube.com/watch?v=${id}`:u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+  }
+};
+$('ytUrl').addEventListener('keydown',e=>{if(e.key==='Enter')$('ytGo').click()});
+
+// ---------- 탭 ----------
+function tab(pl){
+  $('tCh').setAttribute('aria-selected',!pl);$('tPl').setAttribute('aria-selected',pl);
+  $('pCh').classList.toggle('hide',pl);$('pPl').classList.toggle('hide',!pl);
+  $('editBtn').classList.toggle('hide',pl);
+  if(pl&&document.body.classList.contains('editing'))$('editBtn').click();
+  store.set('airtv.tab',pl?'pl':'ch');
+}
+$('tCh').onclick=()=>tab(false);$('tPl').onclick=()=>tab(true);
+if(store.get('airtv.tab','ch')==='pl')tab(true);
+
+// ---------- 내 영상 플레이어 ----------
+const v=$('v');let files=[],cur=-1;
+const fmt=t=>{t=Math.max(0,Math.floor(t||0));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+const key=f=>'airtv.pos:'+f.name+':'+f.size;
+const isAudio=f=>/^audio\//.test(f.type)||/\.(mp3|m4a|wav|aac|flac|ogg)$/i.test(f.name);
+function addFiles(list){
+  const add=[...list].filter(f=>/^(video|audio)\//.test(f.type)||/\.(mp4|mov|m4v|webm|mp3|m4a|wav|aac)$/i.test(f.name));
+  if(!add.length){toast('영상 파일이 아닙니다');return}
+  const first=files.length;files.push(...add.map(f=>({f,url:URL.createObjectURL(f),dur:0})));
+  $('pick').classList.add('hide');$('player').classList.remove('hide');
+  renderList();if(cur<0)play(first);else toast(`${add.length}개 추가`);
+}
+$('file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+$('file2').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+function renderList(){
+  $('list').innerHTML=files.length>1||cur<0?files.map((x,i)=>`<button class="it${i===cur?' on':''}" data-i="${i}"><span>${i===cur?'▶ ':''}${esc(x.f.name)}</span><em>${x.dur?fmt(x.dur):(x.f.size/1048576).toFixed(0)+'MB'}</em></button>`).join(''):'';
+}
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)play(+b.dataset.i)});
+function play(i){
+  if(i<0||i>=files.length)return;
+  saveNow();cur=i;const x=files[i];
+  v.src=x.url;$('now').textContent=x.f.name;$('au').style.display=isAudio(x.f)?'grid':'none';
+  v.playbackRate=rate;renderList();
+  v.play().catch(()=>{});
+}
+v.addEventListener('loadedmetadata',()=>{
+  const x=files[cur];if(!x)return;x.dur=v.duration;renderList();
+  const t=store.get(key(x.f),0);
+  if(t>5&&t<v.duration-10){v.currentTime=t;toast('이어서 재생 '+fmt(t))}
+});
+function saveNow(){const x=files[cur];if(x&&v.duration&&v.currentTime>0)store.set(key(x.f),v.currentTime)}
+setInterval(()=>{if(!v.paused)saveNow()},4000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
+v.addEventListener('ended',()=>{const x=files[cur];if(x)store.set(key(x.f),0);if(!v.loop&&$('bAuto').classList.contains('on')){if(cur<files.length-1)play(cur+1);else toast('마지막 영상입니다')}});
+v.addEventListener('play',()=>$('bPlay').textContent='⏸');
+v.addEventListener('pause',()=>$('bPlay').textContent='▶');
+v.addEventListener('error',()=>toast('이 파일은 재생할 수 없습니다'));
+$('bPlay').onclick=()=>v.paused?v.play().catch(()=>{}):v.pause();
+$('bBack').onclick=()=>{v.currentTime=Math.max(0,v.currentTime-10)};
+$('bFwd').onclick=()=>{v.currentTime=Math.min(v.duration||0,v.currentTime+10)};
+$('bPrev').onclick=()=>cur>0?play(cur-1):toast('첫 영상입니다');
+$('bNext').onclick=()=>cur<files.length-1?play(cur+1):toast('마지막 영상입니다');
+$('bLoop').onclick=()=>{v.loop=!v.loop;$('bLoop').classList.toggle('on',v.loop);toast(v.loop?'한 영상 반복':'반복 끔')};
+$('bAuto').onclick=()=>{const on=!$('bAuto').classList.contains('on');$('bAuto').classList.toggle('on',on);toast(on?'끝나면 다음 영상':'연속 재생 끔')};
+$('bPip').onclick=async()=>{
+  try{
+    if(document.pictureInPictureElement){await document.exitPictureInPicture();return}
+    if(v.requestPictureInPicture&&document.pictureInPictureEnabled!==false){await v.requestPictureInPicture();return}
+    if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')){v.webkitSetPresentationMode(v.webkitPresentationMode==='picture-in-picture'?'inline':'picture-in-picture');return}
+    throw 0;
+  }catch{toast('여기서는 화면 속 화면이 안 됩니다. 영상의 전체화면에서 PIP 버튼을 눌러 보세요')}
+};
+let rate=store.get('airtv.rate',1);
+const RATES=[0.75,1,1.25,1.5,2];
+function renderSpd(){$('spd').innerHTML=RATES.map(r=>`<button data-r="${r}" class="${r===rate?'on':''}">${r}×</button>`).join('')}
+$('spd').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;rate=+b.dataset.r;v.playbackRate=rate;store.set('airtv.rate',rate);renderSpd()});
+renderSpd();
+}
+</script>
+</body>
+</html>
