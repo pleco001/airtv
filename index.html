@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="에어TV">
 <meta name="theme-color" content="#0e1014">
 <title>에어TV 모바일</title>
-<meta name="claude:search" content="아이폰 사파리용 TV 채널 바로가기와 동영상 플레이어. 채널 버튼을 눌러 방송 사이트를 열고, 자주 가는 링크를 추가하거나 지우고, 휴대폰에 있는 영상을 골라 이어 보기·속도 조절·화면 속 화면으로 재생한다. 어두운 TV 리모컨 느낌의 화면.">
+<meta name="claude:search" content="휴대폰과 웹에서 쓰는 TV 채널 바로가기와 동영상 플레이어. 채널 버튼으로 방송 사이트를 열고 링크를 추가·삭제하며, 휴대폰의 영상을 이어 보기·속도 조절·화면 속 화면으로 재생한다. PC 앱과 계정으로 채널, 이어 보기 위치, 다운로드 예약, 보관함 목록을 자동 동기화한다. 어두운 리모컨 느낌의 화면.">
 <style>
 /* VOICE: 조용한 밤의 TV 리모컨 — 큰 버튼, 적은 글자
    IDEA: 손에 쥔 리모컨. 채널 버튼판 + 작은 화면
@@ -35,14 +35,45 @@ input[type=text],input[type=url]{width:100%;height:46px;font-size:16px;border-ra
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 8px;display:flex;align-items:center;gap:10px}
 header h1{font-size:22px;font-weight:900;margin:0;flex:1;letter-spacing:-.02em}
 header h1 i{font-style:normal;color:var(--acc)}
+.sync{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);padding:0 10px}
+.sd{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none}
+.sd.ok{background:#14a37f}.sd.busy{background:#d98a12;animation:pulse 1s infinite}.sd.err{background:var(--red)}.sd.off{background:transparent;border:2px solid var(--mute)}
+@keyframes pulse{50%{opacity:.35}}
 .tabs{display:flex;gap:6px;padding:0 16px 10px;position:sticky;top:58px;z-index:5;background:var(--bg)}
-.tabs button{flex:1;font-weight:700;color:var(--mute)}
+.tabs button{flex:1;font-weight:700;color:var(--mute);padding:0 4px;font-size:14px;white-space:nowrap}
 .tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ib{min-width:44px;padding:0;font-size:18px}
+#editBtn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.ico{font-size:17px;line-height:1}
+#tip{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);max-width:88vw;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:12px;font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
+#tip.on{opacity:1}
+/* 채널 카테고리·검색 */
+.chtool{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.chq{height:42px!important}
+.cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.cats::-webkit-scrollbar{display:none}
+.cat{flex:none;min-height:36px;padding:0 14px;border-radius:18px;font-size:14px;font-weight:700;color:var(--mute)}
+.cat i{font-style:normal;font-weight:400;margin-left:4px;font-size:12px}
+.cat.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.gh{grid-column:1/-1;margin:8px 2px -2px;font-size:14px;font-weight:700;color:var(--mute);display:flex;gap:6px}
+.gh i{font-style:normal;font-weight:400}
+.gh:first-child{margin-top:0}
+.ch .tag{position:absolute;top:14px;right:12px;font-size:11px;color:var(--mute);max-width:50%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.editing .ch .tag{display:none}
+/* 채널 고치기 시트 */
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.sheet .bd{width:100%;max-width:560px;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.sheet .bd b{font-size:17px}
+.sheet .r{display:flex;gap:8px}.sheet .r>*{flex:1}
 </style>
-<header><h1>에어<i>TV</i> 모바일</h1><button id="editBtn" aria-pressed="false">편집</button></header>
+<header><h1>에어<i>TV</i></h1><button id="syncBtn" class="sync" aria-haspopup="dialog" data-tip="동기화 — PC 앱과 채널·이어 보기·예약·보관함을 맞춰요"><span class="sd" id="syncDot"></span><span class="ico">☁</span><span id="syncTxt" class="sr">동기화</span></button><button id="editBtn" class="ib" aria-pressed="false" aria-label="채널 편집" data-tip="채널 편집 — 이름·카테고리·순서 바꾸기, 추가·삭제">✏</button></header>
 <div class="tabs" role="tablist">
   <button role="tab" id="tCh" aria-selected="true">📺 채널</button>
   <button role="tab" id="tPl" aria-selected="false">▶ 내 영상</button>
+  <button role="tab" id="tQ" aria-selected="false">⏬ 예약</button>
+  <button role="tab" id="tLib" aria-selected="false">🗂 보관함</button>
 </div>
 
 <style>
@@ -70,12 +101,25 @@ body.editing .add{display:flex}
 .frame{margin-top:10px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
 .frame iframe{width:100%;height:100%;border:0}
 </style>
+<div id="tip" role="status"></div>
+<datalist id="catList"></datalist>
+<div class="sheet" id="chSheet"><div class="bd">
+  <b>채널 고치기</b>
+  <input type="text" id="eName" placeholder="이름" autocomplete="off">
+  <input type="text" id="eCat" placeholder="카테고리 (비우면 미분류)" list="catList" autocomplete="off">
+  <input type="url" id="eUrl" placeholder="https://주소" autocomplete="off" inputmode="url">
+  <div class="r"><button id="eCancel">취소</button><button class="pri" id="eSave">저장</button></div>
+</div></div>
 <main>
 <section id="pCh">
+  <div class="chtool">
+    <input type="text" id="chQ" class="chq" placeholder="🔍 채널 검색" autocomplete="off" enterkeyhint="search">
+    <div class="cats" id="cats"></div>
+  </div>
   <div class="grid" id="grid"></div>
   <div class="add">
     <b>새 링크 추가</b>
-    <input type="text" id="nName" placeholder="버튼 이름 (예: 테레토 실시간)" autocomplete="off">
+    <div class="r"><input type="text" id="nName" placeholder="채널 이름 (예: 테레토 실시간)" autocomplete="off"><input type="text" id="nCat" placeholder="카테고리" list="catList" autocomplete="off" style="max-width:40%"></div>
     <div class="r"><input type="url" id="nUrl" placeholder="https://사이트 주소" autocomplete="off" inputmode="url"><button class="pri" id="addBtn">추가</button></div>
     <button id="resetBtn">기본 채널로 되돌리기</button>
   </div>
@@ -138,7 +182,71 @@ body.editing .add{display:flex}
     <p class="note">보던 위치는 이 아이폰에 기억되어, 같은 영상을 다시 고르면 이어서 재생합니다. 고른 목록은 페이지를 닫으면 비워집니다.</p>
   </div>
 </section>
+
+<style>
+.box{padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin-bottom:12px}
+.box h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:700}
+.box .r{display:flex;gap:8px}
+.seg{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.seg button{flex:1;min-height:38px;font-size:14px;padding:0 6px}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.q{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-bottom:6px}
+.q .tx{flex:1;min-width:0}
+.q .tx b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q .tx small{color:var(--mute);font-size:12px}
+.st{font-size:12px;font-weight:700;padding:3px 8px;border-radius:20px;white-space:nowrap;background:var(--line)}
+.st.wait{background:#d98a1222;color:#d98a12}.st.run{background:#3b6cf622;color:var(--acc)}.st.done{background:#14a37f22;color:#14a37f}.st.fail{background:#e0443e22;color:var(--red)}
+.q button{min-height:36px;min-width:36px;padding:0 8px}
+.lb{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-bottom:6px}
+.lb i{font-style:normal;font-size:22px;width:28px;text-align:center}
+.lb .tx{flex:1;min-width:0}.lb b{display:block;font-weight:500;word-break:break-all;line-height:1.35}
+.lb small{color:var(--mute);font-size:12px}
+.lb .pg{height:3px;border-radius:2px;background:var(--line);margin-top:5px;overflow:hidden}.lb .pg span{display:block;height:100%;background:var(--acc)}
+.empty{color:var(--mute);text-align:center;padding:30px 10px;font-size:14px;line-height:1.7}
+</style>
+<section id="pQ" class="hide">
+  <div class="box">
+    <h2>PC에서 받을 영상 예약</h2>
+    <div class="r"><input type="url" id="qUrl" placeholder="받을 영상 링크 붙여넣기" inputmode="url" autocomplete="off"><button class="pri" id="qAdd">예약</button></div>
+    <div class="seg" id="qFmt"></div>
+    <p class="note">PC의 에어TV 앱이 켜져 있으면 동기화될 때 차례로 받아 PC 보관함에 저장합니다.</p>
+  </div>
+  <div id="qList"></div>
+</section>
+
+<section id="pLib" class="hide">
+  <div class="box" style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b id="libHead">PC 보관함</b><div class="note" id="libSub" style="margin:2px 0 0"></div></div></div>
+  <input type="text" id="libQ" placeholder="파일 이름 검색" autocomplete="off" style="margin-bottom:10px">
+  <div id="libList"></div>
+  <p class="note">영상 파일 자체는 PC에 있습니다. 폰에서 보려면 PC에서 아이폰 ‘파일’ 앱(iCloud Drive)으로 옮긴 뒤 ‘내 영상’에서 고르세요. 같은 파일이면 PC에서 보던 위치부터 이어서 재생합니다.</p>
+</section>
 </main>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:30}
+.sheet.show{display:flex}
+.sheet .in{width:100%;max-width:520px;background:var(--bg);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 4px;font-size:18px}
+.sheet .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.sheet .row small{display:block;color:var(--mute);font-size:12px}
+.sw{position:relative;width:52px;height:32px;border-radius:16px;background:var(--line);border:0;padding:0;flex:none;min-height:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px #0004}
+.sw[aria-checked=true]{background:#14a37f}.sw[aria-checked=true]::after{left:23px}
+.sheet .btns{display:flex;gap:8px;margin-top:14px}.sheet .btns button{flex:1}
+.ban{position:sticky;top:112px;z-index:4;margin:0 16px 10px;padding:10px 12px;border-radius:12px;background:#d98a12;color:#fff;display:none;align-items:center;gap:8px;font-size:14px}
+.ban.show{display:flex}.ban span{flex:1}.ban button{min-height:36px;background:#fff;color:#111;border:0;font-weight:700}
+</style>
+<div class="ban" id="ban"><span id="banTx">다른 기기에서 바꾼 내용이 있습니다.</span><button id="banGo">받기</button></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="in">
+    <h3 id="shT">기기 동기화</h3>
+    <div class="note" id="shSub" style="margin:0 0 6px"></div>
+    <div class="row"><div>자동 동기화<small>바꾸면 바로 올리고, 다른 기기에서 바꾼 내용도 바로 받습니다</small></div><button class="sw" id="autoSw" role="switch" aria-checked="true" aria-label="자동 동기화"></button></div>
+    <div class="row"><div>마지막으로 올린 때<small id="shUp">—</small></div><div>마지막으로 받은 때<small id="shDown">—</small></div></div>
+    <div class="btns"><button id="upBtn">⬆ 지금 올리기</button><button id="downBtn">⬇ 지금 받기</button></div>
+    <div class="btns"><button id="shClose" class="pri">닫기</button></div>
+  </div>
+</div>
 
 <style>
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:20}
@@ -151,13 +259,16 @@ body.editing .add{display:flex}
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-let tT;const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>el.classList.remove('show'),1600)};
+let tT;const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>el.classList.remove('show'),1800)};
 const host=u=>{try{return new URL(u).host.replace(/^www\./,'')}catch{return ''}};
 const norm=u=>{u=u.trim();if(!u)return'';if(!/^https?:\/\//i.test(u))u='https://'+u;return u};
-// 다른 사이트를 페이지 안에 띄울 수 있는지 (직접 올린 페이지면 가능, 링크 미리보기 틀 안이면 불가)
+const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'#';
+const hm=t=>{if(!t)return'—';const d=new Date(t),n=new Date();const p=x=>String(x).padStart(2,'0');return (d.toDateString()===n.toDateString()?'오늘 ':(d.getMonth()+1)+'/'+d.getDate()+' ')+p(d.getHours())+':'+p(d.getMinutes())};
+const fmtT=t=>{t=Math.max(0,Math.floor(t||0));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+const fmtSize=b=>!b?'':(b>=1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(0)+' MB');
 const embedOK=window.top===window;
 
-// ---------- 채널 ----------
+// ================= 로컬 상태 (이 기기) =================
 const DEF=[
   {name:'TVer 실시간',url:'https://tver.jp/live'},
   {name:'TVer 홈',url:'https://tver.jp/'},
@@ -166,37 +277,193 @@ const DEF=[
   {name:'NHK+',url:'https://plus.nhk.jp/'},
   {name:'유튜브',url:'https://m.youtube.com/'}
 ];
-const COLORS=['#3b6cf6','#e0443e','#14a37f','#d98a12','#8a5cf6','#0f8fb3','#c2417a'];
-let chs=store.get('airtv.channels',null)||DEF.slice();
-function saveCh(){store.set('airtv.channels',chs)}
-function renderCh(){
-  $('grid').innerHTML=chs.map((c,i)=>`<a class="ch" href="${esc(c.url)}" target="_blank" rel="noopener">
-    <span class="dot" style="background:${COLORS[i%COLORS.length]}">${esc((c.name||'?').trim().charAt(0))}</span>
-    <b>${esc(c.name)}</b><small>${esc(host(c.url))}</small>
-    <span class="ed"><button data-up="${i}" aria-label="앞으로">‹</button><button data-dn="${i}" aria-label="뒤로">›</button><button class="x" data-del="${i}" aria-label="삭제">✕</button></span></a>`).join('')
-    ||'<p class="note">버튼이 없습니다. 편집에서 링크를 추가하세요.</p>';
+const L={
+  channels:store.get('airtv.channels',null)||DEF.slice(),
+  channelsAt:store.get('airtv.channelsAt',0),
+  pos:store.get('airtv.posmap',{}),           // "이름|크기" → {t,dur,at,name}
+  queue:store.get('airtv.queue',[]),          // 서버에서 받은 예약 목록(보기용)
+  library:store.get('airtv.library',null),    // PC 보관함(보기용)
+  auto:store.get('airtv.auto',true),          // 자동 동기화 (기본 켜짐)
+  upAt:store.get('airtv.upAt',0),downAt:store.get('airtv.downAt',0)
+};
+const saveL=()=>{store.set('airtv.channels',L.channels);store.set('airtv.channelsAt',L.channelsAt);store.set('airtv.posmap',L.pos);store.set('airtv.queue',L.queue);store.set('airtv.library',L.library);store.set('airtv.auto',L.auto);store.set('airtv.upAt',L.upAt);store.set('airtv.downAt',L.downAt)};
+// 예전 버전 이어보기 기록(airtv.pos:이름:크기) 옮기기
+try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);const m=k&&k.match(/^airtv\.pos:(.+):(\d+)$/);if(m){const t=+JSON.parse(localStorage.getItem(k));if(t>0&&!L.pos[m[1]+'|'+m[2]])L.pos[m[1]+'|'+m[2]]={t,dur:0,at:Date.now(),name:m[1]}}}}catch{}
+
+// ================= 계정 동기화 (Claude 계정에 저장) =================
+let db=null,uid=null,base='',syncState='off',dirty={channels:false,pos:false},pushT=null,unsub=[];
+function setDot(st,txt){syncState=st;$('syncDot').className='sd '+st;$('syncTxt').textContent=txt;$('syncBtn').dataset.tip=$('syncBtn').title='동기화: '+txt+' — 눌러서 PC 앱과 맞추기';$('syncBtn').setAttribute('aria-label','동기화: '+txt);}
+function shInfo(){$('shUp').textContent=hm(L.upAt);$('shDown').textContent=hm(L.downAt);$('autoSw').setAttribute('aria-checked',L.auto);
+  $('shSub').textContent=db?'Claude 계정으로 PC 앱·웹·아이폰이 같은 내용을 씁니다.':(window.claude?'Claude에 로그인되어 있지 않아 동기화를 못 합니다.':'이 주소에서는 동기화가 안 됩니다. claude.ai의 에어TV 링크에서 열어 주세요.');
+  $('upBtn').disabled=$('downBtn').disabled=!db;}
+const P=n=>base+'/'+n;
+async function getDoc(n){const sn=await db.doc(P(n)).get();if(sn.metadata&&sn.metadata.fromCache)throw new Error('offline');return sn.exists?sn.data():null}
+function mergePos(a,b){const o={...a};for(const k in b||{}){if(!o[k]||(b[k].at||0)>(o[k].at||0))o[k]=b[k]}return o}
+
+// 받기: 서버 → 이 기기 (채널은 더 최근 쪽, 이어보기는 항목마다 최근 쪽)
+async function pull(silent){
+  if(!db)return false;
+  setDot('busy','받는 중');
+  try{
+    const [ch,ps,lib]=await Promise.all([getDoc('channels'),getDoc('positions'),getDoc('library')]);
+    if(ch&&Array.isArray(ch.list)&&(ch.at||0)>(L.channelsAt||0)){L.channels=ch.list.map(c=>({name:String(c.name||''),url:String(c.url||''),...(c.cat?{cat:String(c.cat)}:{})}));L.channelsAt=ch.at;renderCh()}
+    if(ps&&ps.map){const m=mergePos(L.pos,ps.map);if(JSON.stringify(m)!==JSON.stringify(L.pos)){L.pos=m}}
+    if(lib)L.library=lib;
+    const qs=await db.collection(P('lists/queue')).get();
+    L.queue=qs.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.addedAt||0)-(x.addedAt||0));
+    L.downAt=Date.now();saveL();renderQ();renderLib();shInfo();hideBan();
+    setDot('ok',L.auto?'자동 동기화':'동기화됨');
+    if(!silent)toast('받기 완료');return true;
+  }catch(e){setDot('err','연결 안 됨');if(!silent)toast('받지 못했습니다. 인터넷 연결을 확인하세요');return false}
 }
+// 올리기: 이 기기 → 서버
+async function push(silent,force){
+  if(!db)return false;
+  setDot('busy','올리는 중');
+  try{
+    if(dirty.channels||force){
+      const ch=await getDoc('channels');
+      if(!force&&ch&&(ch.at||0)>(L.channelsAt||0)){ // 다른 기기가 더 최근에 바꿈 → 받기 먼저
+        L.channels=ch.list;L.channelsAt=ch.at;renderCh();toast('다른 기기에서 바꾼 채널 목록을 받았습니다');
+      }else{await db.doc(P('channels')).set({list:L.channels,at:L.channelsAt||Date.now()})}
+      dirty.channels=false;
+    }
+    if(dirty.pos||force){
+      const ps=await getDoc('positions');const m=mergePos(ps&&ps.map||{},L.pos);
+      await db.doc(P('positions')).set({map:m,at:Date.now()});L.pos=m;dirty.pos=false;
+    }
+    L.upAt=Date.now();saveL();shInfo();setDot('ok',L.auto?'자동 동기화':'동기화됨');
+    if(!silent)toast('올리기 완료');return true;
+  }catch(e){setDot('err','연결 안 됨');if(!silent)toast('올리지 못했습니다');return false}
+}
+function changed(what){dirty[what]=true;saveL();if(L.auto&&db){clearTimeout(pushT);pushT=setTimeout(()=>push(true),1500)}else if(db){setDot('off','올릴 내용 있음')}}
+// 자동 동기화: 서버 변경을 바로 받기
+function subscribe(){
+  unsub.forEach(f=>{try{f()}catch{}});unsub=[];
+  if(!db||!L.auto)return;
+  const onDoc=(n,fn)=>unsub.push(db.doc(P(n)).onSnapshot(sn=>{if(sn.metadata&&sn.metadata.fromCache)return;fn(sn.exists?sn.data():null)},()=>{}));
+  onDoc('channels',ch=>{if(ch&&Array.isArray(ch.list)&&(ch.at||0)>(L.channelsAt||0)&&!dirty.channels){L.channels=ch.list;L.channelsAt=ch.at;saveL();renderCh();toast('채널 목록이 바뀌었습니다')}});
+  onDoc('positions',ps=>{if(ps&&ps.map){L.pos=mergePos(L.pos,ps.map);saveL()}});
+  onDoc('library',lib=>{if(lib){L.library=lib;saveL();renderLib()}});
+  unsub.push(db.collection(P('lists/queue')).onSnapshot(qs=>{if(qs.metadata&&qs.metadata.fromCache)return;L.queue=qs.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.addedAt||0)-(x.addedAt||0));saveL();renderQ()},()=>{}));
+  L.downAt=Date.now();saveL();
+}
+// 열 때: 자동이면 받기, 수동이면 더 최신본이 있는지 묻기만
+async function checkNewer(){
+  try{const ch=await getDoc('channels');const ps=await getDoc('positions');
+    const newest=Math.max(ch&&ch.at||0,ps&&ps.at||0);
+    if(newest>Math.max(L.downAt,L.upAt,L.channelsAt))showBan('다른 기기에서 바꾼 내용이 있습니다. 받을까요?');
+    setDot('off',dirty.channels||dirty.pos?'올릴 내용 있음':'수동 동기화');
+  }catch{setDot('err','연결 안 됨')}
+}
+function showBan(t){$('banTx').textContent=t;$('ban').classList.add('show')}
+function hideBan(){$('ban').classList.remove('show')}
+$('banGo').onclick=()=>pull(false);
+
+async function initSync(){
+  shInfo();
+  if(!window.claude||!window.claude.use){setDot('off','동기화 꺼짐');return}
+  setDot('busy','연결 중');
+  const to=setTimeout(()=>{if(!db)setDot('err','연결 안 됨')},10000);
+  try{
+    const [d,u]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
+    clearTimeout(to);
+    if(!d||!u){setDot('err','로그인 필요');shInfo();return}
+    uid=await u.id();if(!uid){setDot('err','로그인 필요');return}
+    db=d;base='data/users/'+uid;shInfo();
+    if(L.auto){await pull(true);if(dirty.channels||dirty.pos)push(true);subscribe()}
+    else await checkNewer();
+    bridgeReady=true;
+  }catch(e){clearTimeout(to);setDot('err','연결 안 됨')}
+}
+$('syncBtn').onclick=()=>{shInfo();$('sheet').classList.add('show')};
+$('shClose').onclick=()=>$('sheet').classList.remove('show');
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').classList.remove('show')});
+$('upBtn').onclick=()=>push(false,true);
+$('downBtn').onclick=()=>pull(false);
+$('autoSw').onclick=async()=>{L.auto=!L.auto;saveL();shInfo();
+  if(L.auto&&db){toast('자동 동기화 켜짐');await pull(true);push(true);subscribe()}
+  else{subscribe();setDot('off','수동 동기화');toast('자동 동기화 꺼짐 — 🔄 버튼으로 올리기/받기')}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db&&L.auto)pull(true)});
+
+// ================= PC 앱 연결용 (PC 에어TV가 이 페이지를 통해 계정과 주고받음) =================
+let bridgeReady=false;
+window.airtvBridge={
+  status:()=>({ready:bridgeReady&&!!db,hasClaude:!!(window.claude&&window.claude.use),db:!!db}),
+  getAll:async()=>{
+    const [ch,ps,lib]=await Promise.all([getDoc('channels'),getDoc('positions'),getDoc('library')]);
+    const qs=await db.collection(P('lists/queue')).get();
+    return {channels:ch,positions:ps,library:lib,queue:qs.docs.map(d=>({id:d.id,...d.data()}))};
+  },
+  putChannels:async(list,at)=>{const ch=await getDoc('channels');if(ch&&(ch.at||0)>at)return {ok:false,newer:ch};await db.doc(P('channels')).set({list,at});return {ok:true}},
+  mergePositions:async(map)=>{const ps=await getDoc('positions');const m=mergePos(ps&&ps.map||{},map);await db.doc(P('positions')).set({map:m,at:Date.now()});return m},
+  putLibrary:async(items,dir)=>{await db.doc(P('library')).set({items,dir,at:Date.now()});return true},
+  setQueue:async(id,patch)=>{await db.doc(P('lists/queue/'+id)).update({...patch,at:Date.now()});return true}
+};
+
+// ================= 채널 =================
+const COLORS=['#3b6cf6','#e0443e','#14a37f','#d98a12','#8a5cf6','#0f8fb3','#c2417a'];
+function chEdit(){L.channelsAt=Date.now();renderCh();changed('channels')}
+const NONE='미분류';let chCat='전체';
+const catOf=c=>(c.cat||'').trim()||NONE;
+function catList(){const l=[];for(const c of L.channels){const k=catOf(c);if(!l.includes(k))l.push(k)}if(l.includes(NONE)){l.splice(l.indexOf(NONE),1);l.push(NONE)}return l}
+function card(c,i){return `<a class="ch" href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">
+    <span class="dot" style="background:${COLORS[i%COLORS.length]}">${esc((c.name||'?').trim().charAt(0))}</span>${chCat==='전체'&&catList().length<2&&c.cat?`<span class="tag">${esc(c.cat)}</span>`:''}
+    <b>${esc(c.name)}</b><small>${esc(host(c.url))}</small>
+    <span class="ed"><button data-up="${i}" aria-label="앞으로">‹</button><button data-dn="${i}" aria-label="뒤로">›</button><button data-ed="${i}" aria-label="고치기">✎</button><button class="x" data-del="${i}" aria-label="삭제">✕</button></span></a>`}
+function renderCh(){
+  const cl=catList();if(chCat!=='전체'&&!cl.includes(chCat))chCat='전체';
+  $('cats').innerHTML=[['전체',L.channels.length],...cl.map(k=>[k,L.channels.filter(c=>catOf(c)===k).length])].map(([k,n])=>`<button class="cat${k===chCat?' on':''}" data-cat="${esc(k)}">${esc(k)}<i>${n}</i></button>`).join('');
+  $('cats').classList.toggle('hide',cl.length<2&&cl[0]===NONE);
+  $('catList').innerHTML=cl.filter(k=>k!==NONE).map(k=>`<option value="${esc(k)}">`).join('');
+  const q=$('chQ').value.trim().toLowerCase();
+  const idx=L.channels.map((c,i)=>i).filter(i=>{const c=L.channels[i];if(chCat!=='전체'&&catOf(c)!==chCat)return false;return !q||c.name.toLowerCase().includes(q)||c.url.toLowerCase().includes(q)||catOf(c).toLowerCase().includes(q)});
+  let h='';
+  if(chCat==='전체'&&cl.length>1){for(const g of cl){const it=idx.filter(i=>catOf(L.channels[i])===g);if(!it.length)continue;h+=`<div class="gh">${esc(g)} <i>${it.length}</i></div>`+it.map(i=>card(L.channels[i],i)).join('')}}
+  else h=idx.map(i=>card(L.channels[i],i)).join('');
+  $('grid').innerHTML=h||`<p class="note">${L.channels.length?'찾는 채널이 없어요.':'채널이 없습니다. ✏ 편집에서 링크를 추가하세요.'}</p>`;
+}
+$('cats').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;chCat=b.dataset.cat;renderCh();window.scrollTo({top:0,behavior:'smooth'})});
+$('chQ').addEventListener('input',renderCh);
+$('chQ').addEventListener('keydown',e=>{if(e.key==='Enter'){const a=$('grid').querySelector('a.ch');if(a&&!document.body.classList.contains('editing'))a.click()}});
+let edI=-1;
+function openSheet(i){edI=i;const c=L.channels[i];$('eName').value=c.name;$('eCat').value=c.cat||'';$('eUrl').value=c.url;$('chSheet').classList.add('on');setTimeout(()=>$('eName').focus(),60)}
+$('eCancel').onclick=()=>$('chSheet').classList.remove('on');
+$('chSheet').addEventListener('click',e=>{if(e.target.id==='chSheet')$('chSheet').classList.remove('on')});
+$('eSave').onclick=()=>{const c=L.channels[edI];if(!c)return;const u=norm($('eUrl').value)||c.url;c.name=$('eName').value.trim()||c.name;c.url=u;const k=$('eCat').value.trim();if(k)c.cat=k;else delete c.cat;$('chSheet').classList.remove('on');chEdit();toast(`‘${c.name}’ 저장`)};
 $('grid').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;e.preventDefault();
-  const i=+(b.dataset.up??b.dataset.dn??b.dataset.del);
-  if(b.dataset.del!=null){const [x]=chs.splice(i,1);toast(`‘${x.name}’ 삭제`)}
-  else if(b.dataset.up!=null&&i>0)[chs[i-1],chs[i]]=[chs[i],chs[i-1]];
-  else if(b.dataset.dn!=null&&i<chs.length-1)[chs[i+1],chs[i]]=[chs[i],chs[i+1]];
-  saveCh();renderCh();
+  if(b.dataset.ed!=null){openSheet(+b.dataset.ed);return}
+  const i=+(b.dataset.up??b.dataset.dn??b.dataset.del),c=L.channels;
+  if(b.dataset.del!=null){const [x]=c.splice(i,1);toast(`‘${x.name}’ 삭제`)}
+  else if(b.dataset.up!=null&&i>0)[c[i-1],c[i]]=[c[i],c[i-1]];
+  else if(b.dataset.dn!=null&&i<c.length-1)[c[i+1],c[i]]=[c[i],c[i+1]];
+  else return;
+  chEdit();
 });
 function addCh(){
   const u=norm($('nUrl').value);if(!u){$('nUrl').focus();return}
   const n=$('nName').value.trim()||host(u)||'새 링크';
-  chs.push({name:n,url:u});saveCh();renderCh();$('nName').value='';$('nUrl').value='';toast(`‘${n}’ 추가`);
+  const k=$('nCat').value.trim()||(chCat!=='전체'&&chCat!==NONE?chCat:'');
+  L.channels.push(k?{name:n,url:u,cat:k}:{name:n,url:u});$('nName').value='';$('nUrl').value='';chEdit();toast(`‘${n}’ 추가`);
 }
 $('addBtn').onclick=addCh;
 $('nUrl').addEventListener('keydown',e=>{if(e.key==='Enter')addCh()});
-$('resetBtn').onclick=()=>{chs=DEF.slice();saveCh();renderCh();toast('기본 채널로 되돌렸습니다')};
-$('editBtn').onclick=()=>{const on=!document.body.classList.contains('editing');document.body.classList.toggle('editing',on);$('editBtn').textContent=on?'완료':'편집';$('editBtn').setAttribute('aria-pressed',on);if(on&&!$('pCh').classList.contains('hide'))$('nName').focus()};
+$('resetBtn').onclick=()=>{L.channels=DEF.slice();chEdit();toast('기본 채널로 되돌렸습니다')};
+$('editBtn').onclick=()=>{const on=!document.body.classList.contains('editing');document.body.classList.toggle('editing',on);$('editBtn').textContent=on?'✔':'✏';$('editBtn').setAttribute('aria-label',on?'편집 끝내기':'채널 편집');$('editBtn').setAttribute('aria-pressed',on);if(on){if(chCat!=='전체'&&chCat!==NONE)$('nCat').value=chCat;$('nName').focus()}};
+// 아이콘을 길게 누르면 설명 (폰에는 마우스 올리기가 없어서)
+(()=>{let t=null,shown=false;const tip=$('tip');
+  document.addEventListener('touchstart',e=>{const el=e.target.closest('[data-tip]');if(!el)return;shown=false;clearTimeout(t);t=setTimeout(()=>{tip.textContent=el.dataset.tip;tip.classList.add('on');shown=true;setTimeout(()=>tip.classList.remove('on'),2200)},450)},{passive:true});
+  const end=()=>clearTimeout(t);document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchmove',end,{passive:true});
+  document.addEventListener('click',e=>{if(shown&&e.target.closest('[data-tip]')){e.preventDefault();e.stopPropagation();shown=false}},true);
+  document.addEventListener('contextmenu',e=>{if(e.target.closest('[data-tip]'))e.preventDefault()});
+  for(const el of document.querySelectorAll('[data-tip]'))if(!el.title)el.title=el.dataset.tip; // PC 브라우저에선 마우스 올리면
+})();
 renderCh();
 
 // 유튜브 링크
 const ytId=u=>{const m=u.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/);return m&&m[1]};
+const openOut=u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()};
 $('ytGo').onclick=()=>{
   const u=norm($('ytUrl').value),id=ytId(u);
   if(!u){$('ytUrl').focus();return}
@@ -204,27 +471,61 @@ $('ytGo').onclick=()=>{
     $('ytFrame').classList.remove('hide');
     $('ytFrame').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?playsinline=1&autoplay=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
     $('ytNote').textContent='영상 오른쪽 아래의 전체화면이나 화면 속 화면 버튼도 쓸 수 있습니다.';
-  }else{
-    const a=document.createElement('a');a.href=id?`https://www.youtube.com/watch?v=${id}`:u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
-  }
+  }else openOut(id?`https://www.youtube.com/watch?v=${id}`:u);
 };
 $('ytUrl').addEventListener('keydown',e=>{if(e.key==='Enter')$('ytGo').click()});
 
-// ---------- 탭 ----------
-function tab(pl){
-  $('tCh').setAttribute('aria-selected',!pl);$('tPl').setAttribute('aria-selected',pl);
-  $('pCh').classList.toggle('hide',pl);$('pPl').classList.toggle('hide',!pl);
-  $('editBtn').classList.toggle('hide',pl);
-  if(pl&&document.body.classList.contains('editing'))$('editBtn').click();
-  store.set('airtv.tab',pl?'pl':'ch');
+// ================= 탭 =================
+const TABS=[['tCh','pCh'],['tPl','pPl'],['tQ','pQ'],['tLib','pLib']];
+function tab(i){
+  TABS.forEach(([t,p],k)=>{$(t).setAttribute('aria-selected',k===i);$(p).classList.toggle('hide',k!==i)});
+  $('editBtn').classList.toggle('hide',i!==0);
+  if(i!==0&&document.body.classList.contains('editing'))$('editBtn').click();
+  store.set('airtv.tab',i);
 }
-$('tCh').onclick=()=>tab(false);$('tPl').onclick=()=>tab(true);
-if(store.get('airtv.tab','ch')==='pl')tab(true);
+TABS.forEach(([t],k)=>$(t).onclick=()=>tab(k));
+tab(Math.min(3,Math.max(0,+store.get('airtv.tab',0)||0)));
 
-// ---------- 내 영상 플레이어 ----------
+// ================= PC 다운로드 예약 =================
+const FMTS=[['best','최고 화질'],['p1080','1080p'],['p720','720p'],['mp3','MP3 소리']];
+let qFmt=store.get('airtv.qfmt','best');
+function renderFmt(){$('qFmt').innerHTML=FMTS.map(([k,l])=>`<button data-f="${k}" class="${k===qFmt?'on':''}">${l}</button>`).join('')}
+$('qFmt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;qFmt=b.dataset.f;store.set('airtv.qfmt',qFmt);renderFmt()});
+renderFmt();
+const ST={wait:['대기','wait'],run:['받는 중','run'],done:['완료','done'],fail:['실패','fail']};
+function renderQ(){
+  $('qList').innerHTML=L.queue.length?L.queue.map(q=>{const st=ST[q.status]||ST.wait;return `<div class="q"><div class="tx"><b title="${esc(q.url)}">${esc(q.file||q.title||host(q.url)||q.url)}</b><small>${esc(host(q.url))} · ${esc((FMTS.find(f=>f[0]===q.fmt)||FMTS[0])[1])} · ${hm(q.addedAt)}${q.err?' · '+esc(q.err):''}</small></div><span class="st ${st[1]}">${st[0]}</span><button data-qd="${esc(q.id)}" aria-label="목록에서 지우기">✕</button></div>`}).join('')
+    :`<div class="empty">${db?'예약한 영상이 없습니다.':'예약은 Claude 계정 동기화가 켜져 있을 때 쓸 수 있습니다.'}</div>`;
+}
+$('qAdd').onclick=async()=>{
+  const u=norm($('qUrl').value);if(!u){$('qUrl').focus();return}
+  if(!db){toast('동기화가 연결되어 있지 않습니다');return}
+  const id='q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const item={url:u,title:'',fmt:qFmt,addedAt:Date.now(),from:'phone',status:'wait',at:Date.now()};
+  try{await db.doc(P('lists/queue/'+id)).set(item);L.queue.unshift({id,...item});saveL();renderQ();$('qUrl').value='';toast('예약했습니다. PC 앱이 받아 둡니다')}
+  catch{toast('예약하지 못했습니다')}
+};
+$('qUrl').addEventListener('keydown',e=>{if(e.key==='Enter')$('qAdd').click()});
+$('qList').addEventListener('click',async e=>{const b=e.target.closest('[data-qd]');if(!b||!db)return;
+  try{await db.doc(P('lists/queue/'+b.dataset.qd)).delete();L.queue=L.queue.filter(q=>q.id!==b.dataset.qd);saveL();renderQ()}catch{toast('지우지 못했습니다')}});
+renderQ();
+
+// ================= PC 보관함 =================
+function renderLib(){
+  const lib=L.library,q=$('libQ').value.trim().toLowerCase();
+  if(!lib||!Array.isArray(lib.items)){$('libHead').textContent='PC 보관함';$('libSub').textContent='';$('libList').innerHTML=`<div class="empty">${db?'아직 PC에서 올린 보관함 목록이 없습니다.<br>PC 에어TV를 켜면 자동으로 올라옵니다.':'Claude 계정 동기화가 켜져 있을 때 보입니다.'}</div>`;return}
+  const items=lib.items.filter(x=>!q||String(x.name).toLowerCase().includes(q));
+  $('libHead').textContent=`PC 보관함 ${lib.items.length}개`;
+  $('libSub').textContent=`${hm(lib.at)} 기준 · 모두 ${fmtSize(lib.items.reduce((a,x)=>a+(x.size||0),0))}`;
+  $('libList').innerHTML=items.map(x=>{const p=L.pos[x.name+'|'+x.size];const pc=p&&p.dur?Math.min(100,p.t/p.dur*100):0;
+    return `<div class="lb"><i>${x.audio?'♪':'🎬'}</i><div class="tx"><b>${esc(String(x.name).replace(/\.[^.]+$/,''))}</b><small>${esc([fmtSize(x.size),hm(x.mtime),p&&p.t>5?fmtT(p.t)+'까지 봄':''].filter(Boolean).join(' · '))}</small>${pc?`<div class="pg"><span style="width:${pc.toFixed(1)}%"></span></div>`:''}</div></div>`}).join('')||'<div class="empty">검색 결과가 없습니다</div>';
+}
+$('libQ').addEventListener('input',renderLib);
+renderLib();
+
+// ================= 내 영상 플레이어 =================
 const v=$('v');let files=[],cur=-1;
-const fmt=t=>{t=Math.max(0,Math.floor(t||0));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
-const key=f=>'airtv.pos:'+f.name+':'+f.size;
+const key=f=>f.name+'|'+f.size;
 const isAudio=f=>/^audio\//.test(f.type)||/\.(mp3|m4a|wav|aac|flac|ogg)$/i.test(f.name);
 function addFiles(list){
   const add=[...list].filter(f=>/^(video|audio)\//.test(f.type)||/\.(mp4|mov|m4v|webm|mp3|m4a|wav|aac)$/i.test(f.name));
@@ -236,25 +537,29 @@ function addFiles(list){
 $('file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
 $('file2').onchange=e=>{addFiles(e.target.files);e.target.value=''};
 function renderList(){
-  $('list').innerHTML=files.length>1||cur<0?files.map((x,i)=>`<button class="it${i===cur?' on':''}" data-i="${i}"><span>${i===cur?'▶ ':''}${esc(x.f.name)}</span><em>${x.dur?fmt(x.dur):(x.f.size/1048576).toFixed(0)+'MB'}</em></button>`).join(''):'';
+  $('list').innerHTML=files.length>1||cur<0?files.map((x,i)=>`<button class="it${i===cur?' on':''}" data-i="${i}"><span>${i===cur?'▶ ':''}${esc(x.f.name)}</span><em>${x.dur?fmtT(x.dur):(x.f.size/1048576).toFixed(0)+'MB'}</em></button>`).join(''):'';
 }
 $('list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)play(+b.dataset.i)});
 function play(i){
   if(i<0||i>=files.length)return;
-  saveNow();cur=i;const x=files[i];
+  saveNow(true);cur=i;const x=files[i];
   v.src=x.url;$('now').textContent=x.f.name;$('au').style.display=isAudio(x.f)?'grid':'none';
   v.playbackRate=rate;renderList();
   v.play().catch(()=>{});
 }
 v.addEventListener('loadedmetadata',()=>{
   const x=files[cur];if(!x)return;x.dur=v.duration;renderList();
-  const t=store.get(key(x.f),0);
-  if(t>5&&t<v.duration-10){v.currentTime=t;toast('이어서 재생 '+fmt(t))}
+  const p=L.pos[key(x.f)];
+  if(p&&p.t>5&&p.t<v.duration-10){v.currentTime=p.t;toast('이어서 재생 '+fmtT(p.t)+(p.from==='pc'?' (PC에서 보던 곳)':''))}
 });
-function saveNow(){const x=files[cur];if(x&&v.duration&&v.currentTime>0)store.set(key(x.f),v.currentTime)}
-setInterval(()=>{if(!v.paused)saveNow()},4000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
-v.addEventListener('ended',()=>{const x=files[cur];if(x)store.set(key(x.f),0);if(!v.loop&&$('bAuto').classList.contains('on')){if(cur<files.length-1)play(cur+1);else toast('마지막 영상입니다')}});
+let lastSaved=0;
+function saveNow(sync){const x=files[cur];if(!x||!v.duration||!(v.currentTime>0))return;
+  L.pos[key(x.f)]={t:v.currentTime,dur:v.duration,at:Date.now(),name:x.f.name,from:'phone'};saveL();
+  if(sync||Date.now()-lastSaved>30000){lastSaved=Date.now();changed('pos')}}
+setInterval(()=>{if(!v.paused)saveNow(false)},4000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow(true)});
+v.addEventListener('pause',()=>saveNow(true));
+v.addEventListener('ended',()=>{const x=files[cur];if(x){L.pos[key(x.f)]={t:0,dur:v.duration,at:Date.now(),name:x.f.name,from:'phone'};changed('pos')}if(!v.loop&&$('bAuto').classList.contains('on')){if(cur<files.length-1)play(cur+1);else toast('마지막 영상입니다')}});
 v.addEventListener('play',()=>$('bPlay').textContent='⏸');
 v.addEventListener('pause',()=>$('bPlay').textContent='▶');
 v.addEventListener('error',()=>toast('이 파일은 재생할 수 없습니다'));
@@ -278,6 +583,8 @@ const RATES=[0.75,1,1.25,1.5,2];
 function renderSpd(){$('spd').innerHTML=RATES.map(r=>`<button data-r="${r}" class="${r===rate?'on':''}">${r}×</button>`).join('')}
 $('spd').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;rate=+b.dataset.r;v.playbackRate=rate;store.set('airtv.rate',rate);renderSpd()});
 renderSpd();
+
+initSync();
 }
 </script>
 </body>
