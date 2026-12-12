@@ -105,6 +105,11 @@ body.editing .add{display:flex}
 .tipbox ol{margin:4px 0 0;padding-left:20px}
 .tipbox a{color:var(--acc);font-weight:700}
 .yb{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.ymode{flex:1;min-height:56px;font-weight:700;font-size:15px;line-height:1.3;padding:6px 8px}
+.ymode small{font-weight:400;font-size:12px;color:var(--mute)}
+.ymode.on{background:var(--acc);border-color:var(--acc);color:#fff}.ymode.on small{color:#dfe6ff}
+.ystep{margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--acc);color:#fff;font-size:15px;line-height:1.6}
+.ystep ol{margin:4px 0 0;padding-left:20px}.ystep b{font-weight:900}
 .yb a{flex:1;display:grid;place-items:center;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-size:14px;font-weight:700;padding:0 10px;text-align:center}
 </style>
 <div id="tip" role="status"></div>
@@ -159,12 +164,16 @@ body.editing .add{display:flex}
     <div class="r"><input type="url" id="ytUrl" placeholder="유튜브 링크 붙여넣기" inputmode="url" autocomplete="off"><button class="pri" id="ytGo">열기</button></div>
     <div class="frame hide" id="ytFrame"></div>
     <p class="note" id="ytNote">링크를 붙여 넣고 열기를 누르면 유튜브에서 재생됩니다. 자주 보는 채널은 편집에서 버튼으로 추가해 두세요.</p>
-    <div class="yb hide" id="ytOut"><a id="ytSafari" target="_blank" rel="noopener">🎧 사파리에서 열기<br><small style="font-weight:400">화면 꺼도 듣기</small></a></div>
+    <div class="yb hide" id="ytOut">
+      <button id="ytPip" class="ymode">🗗 앱 밖에서 보기<br><small>홈 화면 위에 작게</small></button>
+      <button id="ytBg" class="ymode">🎧 폰 끄고 소리 유지<br><small>화면 끄고 듣기</small></button>
+    </div>
+    <div class="ystep hide" id="ytStep"></div>
     <details class="tipbox"><summary><b style="display:inline">📱 화면 위에 띄우기 · 화면 꺼도 듣기</b></summary>
       <b style="margin-top:8px">홈 화면 위에 작게 띄우기 (화면 속 화면)</b>
       <ol><li>영상을 재생하고 <b style="display:inline">⛶ 전체화면</b>으로 바꿔요.</li><li>재생 중에 홈 화면으로 나가면(아래에서 위로 밀기) 영상이 화면 위에 작게 떠요.</li></ol>
       <b style="margin-top:8px">화면을 끄고 소리만 듣기</b>
-      <ol><li>유튜브는 <b style="display:inline">🎧 사파리에서 열기</b>로 열어 재생해요. (유튜브 앱으로 넘어가지 않아요)</li><li>화면을 끄면 소리가 멈추는데, 잠금 화면의 <b style="display:inline">▶</b>를 한 번 누르면 계속 나와요.</li></ol>
+      <ol><li>유튜브는 영상을 연 뒤 <b style="display:inline">🎧 폰 끄고 소리 유지</b>를 눌러 재생해요.</li><li>화면을 끄면 소리가 멈추는데, 잠금 화면의 <b style="display:inline">▶</b>를 한 번 누르면 계속 나와요.</li></ol>
       <p class="note">채널 버튼으로 연 방송 사이트도 같은 방법이 대부분 돼요. 사이트에 따라 막아 둔 곳은 안 될 수 있어요. Claude 앱 안에서는 안 될 때가 있어서, 그때는 <a href="#" class="sfShow">에어TV를 사파리로 여는 방법</a>을 보세요.</p>
     </details>
   </div>
@@ -515,19 +524,49 @@ $('ytGo').onclick=()=>{
   const u=norm($('ytUrl').value),id=ytId(u);
   if(!u){$('ytUrl').focus();return}
   if(id&&embedOK){showYt(u,id);return}
-  if(id){openOut(ytPlay(id,ytList(u)));$('ytNote').textContent='유튜브 앱으로 넘어가지 않게 사파리의 유튜브 재생 화면으로 열었어요. ⛶ 전체화면으로 재생하다 홈으로 나가면 화면 위에 떠요.'}
+  if(id){ytCur={u,id,list:ytList(u)};ytMode='';$('ytOut').classList.remove('hide');$('ytPip').classList.remove('on');$('ytBg').classList.remove('on');ytStep();$('ytNote').textContent='재생 방식을 고르면 유튜브 재생 화면이 열려요. (유튜브 앱으로는 넘어가지 않아요)'}
   else if(isYt(u))ytAsk(u);
   else openOut(u);
 };
 $('ytUrl').addEventListener('keydown',e=>{if(e.key==='Enter')$('ytGo').click()});
 // 페이지 안에서 바로 재생 (claude.ai 밖, 예: GitHub 주소에서 연 경우)
-function showYt(u,id){
+// 유튜브 재생 방식
+//  - 기본: 페이지 안에서 재생
+//  - 앱 밖에서 보기: 아이폰 전용 전체화면 재생기로 열림 → 홈으로 나가면 화면 위에 작게(화면 속 화면)
+//  - 폰 끄고 소리 유지: 페이지 안에서 재생 + 화면을 끈 뒤 잠금 화면 ▶로 이어 듣기
+let ytCur=null,ytT=0,ytMode='';
+function ytSrc(id,list,mode,t){
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&enablejsapi=1&playsinline=${mode==='pip'?0:1}${t>3?'&start='+Math.floor(t):''}${list?'&list='+list:''}`;
+}
+function showYt(u,id,mode){
+  const list=ytList(u);if(!ytCur||ytCur.id!==id)ytT=0;ytCur={u,id,list};ytMode=mode||'';
   $('ytFrame').classList.remove('hide');
-  $('ytFrame').innerHTML=`<iframe src="${ytPlay(id,ytList(u))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
-  $('ytNote').textContent='창이 바뀌지 않고 여기서 재생돼요. ⛶ 전체화면으로 재생하다 홈으로 나가면 화면 위에 떠요.';
-  $('ytOut').classList.remove('hide');$('ytSafari').href=ytPlay(id,ytList(u));
+  if(embedOK){
+    $('ytFrame').innerHTML=`<iframe id="ytIf" src="${ytSrc(id,list,ytMode,ytT)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+    const f=$('ytIf');f.addEventListener('load',()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'*')}catch{}});
+  }
+  $('ytNote').textContent=embedOK?'여기서 재생돼요. 앱 밖에서 보거나 화면을 끄고 들으려면 아래 버튼을 누르세요.':'아래 버튼으로 재생 방식을 고르세요.';
+  $('ytOut').classList.remove('hide');
+  $('ytPip').classList.toggle('on',ytMode==='pip');$('ytBg').classList.toggle('on',ytMode==='bg');
+  ytStep();
   $('ytFrame').scrollIntoView({behavior:'smooth',block:'center'});
 }
+function ytStep(){
+  const st=$('ytStep');
+  if(ytMode==='pip')st.innerHTML='<b>🗗 앱 밖에서 보기</b><ol><li>영상의 <b>▶</b>를 누르면 전체화면 재생기로 바뀌어요.</li><li>재생 중에 화면 아래에서 위로 밀어 <b>홈으로 나가면</b> 영상이 홈 화면 위에 작게 떠요.</li></ol>';
+  else if(ytMode==='bg')st.innerHTML='<b>🎧 폰 끄고 소리 유지</b><ol><li>영상을 <b>▶ 재생</b>하고 전원 버튼으로 화면을 꺼요.</li><li>소리가 멈추면 잠금 화면에 뜬 재생 막대의 <b>▶를 한 번</b> 눌러요. 그다음부터 화면이 꺼진 채로 계속 나와요.</li></ol>';
+  st.classList.toggle('hide',!ytMode);
+}
+// 유튜브 재생기가 알려 주는 재생 위치 기억 (방식을 바꿔도 이어서)
+window.addEventListener('message',e=>{if(!/youtube(-nocookie)?\.com$/.test((()=>{try{return new URL(e.origin).hostname}catch{return''}})()))return;try{const d=typeof e.data==='string'?JSON.parse(e.data):e.data;if(d&&d.info&&typeof d.info.currentTime==='number')ytT=d.info.currentTime}catch{}});
+function ytSwitch(mode){
+  if(!ytCur)return;
+  const m=ytMode===mode?'':mode;
+  if(embedOK)showYt(ytCur.u,ytCur.id,m);
+  else{ytMode=m;$('ytPip').classList.toggle('on',m==='pip');$('ytBg').classList.toggle('on',m==='bg');ytStep();if(m)openOut(ytSrc(ytCur.id,ytCur.list,m,0))}
+}
+$('ytPip').onclick=()=>ytSwitch('pip');
+$('ytBg').onclick=()=>ytSwitch('bg');
 // 아이폰에서 Claude 앱 안으로 열었을 때: 사파리로 옮겨 쓰도록 안내 (홈 화면 앱·사파리에서는 닫아 두면 다시 안 뜸)
 (()=>{const URL0='https://claude.ai/artifact/KfTAEdoN7utgcQ9HqnVnrG';$('sfUrl').textContent=URL0;
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -548,7 +587,7 @@ $('grid').addEventListener('click',e=>{
   const a=e.target.closest('a.ch');if(!a)return;const u=a.getAttribute('href')||'';
   if(!isYt(u))return;
   const id=ytId(u);e.preventDefault();e.stopPropagation();
-  if(id){if(embedOK)showYt(u,id);else openOut(ytPlay(id,ytList(u)))}else ytAsk(u);
+  if(id){if(embedOK)showYt(u,id);else{$('ytUrl').value=u;$('ytGo').click();$('ytOut').scrollIntoView({behavior:'smooth',block:'center'})}}else ytAsk(u);
 },true);
 
 // ================= 탭 =================
