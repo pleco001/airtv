@@ -100,9 +100,40 @@ body.editing .add{display:flex}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .frame{margin-top:10px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
 .frame iframe{width:100%;height:100%;border:0}
+.tipbox{margin-top:10px;padding:12px 14px;border-radius:14px;background:light-dark(#eef2ff,#161d33);border:1px solid light-dark(#c9d5ff,#2a3a6b);font-size:14px;line-height:1.6}
+.tipbox b{display:block;margin-bottom:2px}
+.tipbox ol{margin:4px 0 0;padding-left:20px}
+.tipbox a{color:var(--acc);font-weight:700}
+.yb{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.yb a{flex:1;display:grid;place-items:center;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-size:14px;font-weight:700;padding:0 10px;text-align:center}
 </style>
 <div id="tip" role="status"></div>
+<style>
+#sfBan{margin:0 16px 12px;padding:14px;border-radius:16px;background:light-dark(#fff4e0,#2a2112);border:1px solid light-dark(#f0c983,#6b5121);font-size:14px;line-height:1.6}
+#sfBan b{font-size:15px}
+#sfBan ol{margin:6px 0 8px;padding-left:20px}
+#sfBan .r{display:flex;gap:8px;flex-wrap:wrap}
+#sfBan .r a,#sfBan .r button{flex:1;min-height:44px;display:grid;place-items:center;border-radius:12px;font-weight:700;text-decoration:none;font-size:14px}
+#sfBan .r a{background:var(--acc);color:#fff}
+#sfUrl{font-size:12px;color:var(--mute);word-break:break-all;margin:4px 0 8px}
+</style>
+<div id="sfBan" class="hide">
+  <b>📱 영상은 사파리에서 쓰세요</b>
+  <div>Claude 앱에서 링크를 누르면 앱 안의 작은 창으로 열려서, 화면 꺼도 듣기·화면 위 띄우기가 안 돼요. 에어TV를 <b style="font-size:14px">사파리</b>에서 열면 다 되고, 채널·이어 보기 동기화도 그대로예요.</div>
+  <ol>
+    <li>아래 <b style="font-size:14px">사파리로 열기</b>를 누르고, 열린 창 아래쪽의 <b style="font-size:14px">🧭 나침반(사파리) 버튼</b>을 눌러요.</li>
+    <li>사파리에서 <b style="font-size:14px">공유 ⬆ → 홈 화면에 추가</b>를 하면 다음부터 아이콘 하나로 바로 열려요.</li>
+  </ol>
+  <div id="sfUrl"></div>
+  <div class="r"><a href="https://claude.ai/artifact/KfTAEdoN7utgcQ9HqnVnrG" target="_blank" rel="noopener">사파리로 열기</a><button id="sfCopy">주소 복사</button><button id="sfClose">닫기</button></div>
+</div>
 <datalist id="catList"></datalist>
+<div class="sheet" id="ytSheet"><div class="bd">
+  <b>유튜브 앱으로 넘어갈 수 있어요</b>
+  <p class="note" style="margin:0">아이폰은 유튜브 홈·채널 주소를 열면 유튜브 앱으로 보내요. 영상 하나를 볼 때는 그 영상의 링크를 위 <b style="display:inline">유튜브 링크 열기</b>에 붙여 넣으면 앱으로 가지 않아요.</p>
+  <p class="note" style="margin:0">유튜브 사이트를 사파리에서 둘러보고 싶으면: 아래 <b style="display:inline">‘그대로 열기’를 길게 눌러 ‘새 탭에서 열기’</b>를 고르세요. 한 번 그렇게 열면 아이폰이 기억해서 다음부터 사파리로 열려요.</p>
+  <div class="r"><button id="ytNo">취소</button><a id="ytAnyway" class="pri" target="_blank" rel="noopener" style="display:grid;place-items:center;border-radius:12px;min-height:44px;text-decoration:none;color:#fff;background:var(--acc)">그대로 열기</a></div>
+</div></div>
 <div class="sheet" id="chSheet"><div class="bd">
   <b>채널 고치기</b>
   <input type="text" id="eName" placeholder="이름" autocomplete="off">
@@ -128,6 +159,14 @@ body.editing .add{display:flex}
     <div class="r"><input type="url" id="ytUrl" placeholder="유튜브 링크 붙여넣기" inputmode="url" autocomplete="off"><button class="pri" id="ytGo">열기</button></div>
     <div class="frame hide" id="ytFrame"></div>
     <p class="note" id="ytNote">링크를 붙여 넣고 열기를 누르면 유튜브에서 재생됩니다. 자주 보는 채널은 편집에서 버튼으로 추가해 두세요.</p>
+    <div class="yb hide" id="ytOut"><a id="ytSafari" target="_blank" rel="noopener">🎧 사파리에서 열기<br><small style="font-weight:400">화면 꺼도 듣기</small></a></div>
+    <details class="tipbox"><summary><b style="display:inline">📱 화면 위에 띄우기 · 화면 꺼도 듣기</b></summary>
+      <b style="margin-top:8px">홈 화면 위에 작게 띄우기 (화면 속 화면)</b>
+      <ol><li>영상을 재생하고 <b style="display:inline">⛶ 전체화면</b>으로 바꿔요.</li><li>재생 중에 홈 화면으로 나가면(아래에서 위로 밀기) 영상이 화면 위에 작게 떠요.</li></ol>
+      <b style="margin-top:8px">화면을 끄고 소리만 듣기</b>
+      <ol><li>유튜브는 <b style="display:inline">🎧 사파리에서 열기</b>로 열어 재생해요. (유튜브 앱으로 넘어가지 않아요)</li><li>화면을 끄면 소리가 멈추는데, 잠금 화면의 <b style="display:inline">▶</b>를 한 번 누르면 계속 나와요.</li></ol>
+      <p class="note">채널 버튼으로 연 방송 사이트도 같은 방법이 대부분 돼요. 사이트에 따라 막아 둔 곳은 안 될 수 있어요. Claude 앱 안에서는 안 될 때가 있어서, 그때는 <a href="#" class="sfShow">에어TV를 사파리로 여는 방법</a>을 보세요.</p>
+    </details>
   </div>
 </section>
 
@@ -162,7 +201,7 @@ body.editing .add{display:flex}
     <p>아이폰 ‘파일’이나 사진 앱의 영상을 고르세요. 여러 개를 고르면 차례로 재생합니다. PC 앱에서 받은 영상을 아이폰 ‘파일’ 앱으로 옮겨 두면 여기서 볼 수 있습니다.</p>
   </div>
   <div id="player" class="hide">
-    <div class="stage"><video id="v" controls playsinline webkit-playsinline preload="metadata"></video><div class="au" id="au">♪</div></div>
+    <div class="stage"><video id="v" controls playsinline webkit-playsinline preload="metadata" autopictureinpicture x-webkit-airplay="allow"></video><div class="au" id="au">♪</div></div>
     <div class="now" id="now"></div>
     <div class="ctl">
       <button id="bPrev" aria-label="이전 영상">⏮</button>
@@ -176,7 +215,11 @@ body.editing .add{display:flex}
       <button id="bLoop">🔁 반복</button>
       <button id="bAuto" class="on">⏩ 연속</button>
     </div>
+    <div class="ctl" style="grid-template-columns:minmax(0,1fr)">
+      <button id="bBg" class="on" data-tip="화면을 끄거나 다른 앱으로 가도 소리가 계속 나와요">🎧 화면 꺼도 소리 계속</button>
+    </div>
     <div class="spd" id="spd"></div>
+    <div class="tipbox"><b>📱 홈 화면 위에 띄우기</b>🗗 화면 속 화면을 누르거나, ⛶ 전체화면으로 재생하다가 홈으로 나가면 영상이 화면 위에 작게 떠요. Claude 앱 안에서 안 되면 <a href="#" class="sfShow">사파리로 여는 방법</a>.</div>
     <div class="list" id="list"></div>
     <div class="more"><label for="file2">＋ 영상 더 고르기</label><input type="file" id="file2" accept="video/*,audio/*" multiple class="hide"></div>
     <p class="note">보던 위치는 이 아이폰에 기억되어, 같은 영상을 다시 고르면 이어서 재생합니다. 고른 목록은 페이지를 닫으면 비워집니다.</p>
@@ -463,17 +506,50 @@ renderCh();
 
 // 유튜브 링크
 const ytId=u=>{const m=u.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/);return m&&m[1]};
+// youtube.com 주소는 아이폰이 유튜브 앱으로 넘겨 버리므로, 앱이 가로채지 않는 재생 주소(youtube-nocookie)로 엶
+const isYt=u=>/(^|\.)(youtube\.com|youtu\.be)$/i.test(host(u)||'');
+const ytList=u=>{const m=String(u).match(/[?&]list=([\w-]+)/);return m&&m[1]};
+const ytPlay=(id,list)=>`https://www.youtube-nocookie.com/embed/${id}?playsinline=1&autoplay=1&rel=0${list?'&list='+list:''}`;
 const openOut=u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()};
 $('ytGo').onclick=()=>{
   const u=norm($('ytUrl').value),id=ytId(u);
   if(!u){$('ytUrl').focus();return}
-  if(id&&embedOK){
-    $('ytFrame').classList.remove('hide');
-    $('ytFrame').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?playsinline=1&autoplay=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
-    $('ytNote').textContent='영상 오른쪽 아래의 전체화면이나 화면 속 화면 버튼도 쓸 수 있습니다.';
-  }else openOut(id?`https://www.youtube.com/watch?v=${id}`:u);
+  if(id&&embedOK){showYt(u,id);return}
+  if(id){openOut(ytPlay(id,ytList(u)));$('ytNote').textContent='유튜브 앱으로 넘어가지 않게 사파리의 유튜브 재생 화면으로 열었어요. ⛶ 전체화면으로 재생하다 홈으로 나가면 화면 위에 떠요.'}
+  else if(isYt(u))ytAsk(u);
+  else openOut(u);
 };
 $('ytUrl').addEventListener('keydown',e=>{if(e.key==='Enter')$('ytGo').click()});
+// 페이지 안에서 바로 재생 (claude.ai 밖, 예: GitHub 주소에서 연 경우)
+function showYt(u,id){
+  $('ytFrame').classList.remove('hide');
+  $('ytFrame').innerHTML=`<iframe src="${ytPlay(id,ytList(u))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  $('ytNote').textContent='창이 바뀌지 않고 여기서 재생돼요. ⛶ 전체화면으로 재생하다 홈으로 나가면 화면 위에 떠요.';
+  $('ytOut').classList.remove('hide');$('ytSafari').href=ytPlay(id,ytList(u));
+  $('ytFrame').scrollIntoView({behavior:'smooth',block:'center'});
+}
+// 아이폰에서 Claude 앱 안으로 열었을 때: 사파리로 옮겨 쓰도록 안내 (홈 화면 앱·사파리에서는 닫아 두면 다시 안 뜸)
+(()=>{const URL0='https://claude.ai/artifact/KfTAEdoN7utgcQ9HqnVnrG';$('sfUrl').textContent=URL0;
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const standalone=window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+  if(ios&&!standalone&&!embedOK&&!store.get('airtv.sfHide',false))$('sfBan').classList.remove('hide');
+  $('sfClose').onclick=()=>{store.set('airtv.sfHide',true);$('sfBan').classList.add('hide');toast('안내는 유튜브 링크 열기 아래 📱 도움말에서 다시 볼 수 있어요')};
+  $('sfCopy').onclick=async()=>{try{await navigator.clipboard.writeText(URL0);toast('주소를 복사했어요 — 사파리 주소창에 붙여 넣으세요')}catch{toast('복사가 안 돼요 — 위 주소를 길게 눌러 복사하세요')}};
+  window.showSafariTip=()=>{$('sfBan').classList.remove('hide');window.scrollTo({top:0,behavior:'smooth'})};
+  document.addEventListener('click',e=>{if(e.target.closest('.sfShow')){e.preventDefault();window.showSafariTip()}});
+})();
+function ytAsk(u){$('ytAnyway').href=u;$('ytSheet').classList.add('on')}
+$('ytNo').onclick=()=>$('ytSheet').classList.remove('on');
+$('ytAnyway').addEventListener('click',()=>setTimeout(()=>$('ytSheet').classList.remove('on'),300));
+$('ytSheet').addEventListener('click',e=>{if(e.target.id==='ytSheet')$('ytSheet').classList.remove('on')});
+// 채널 버튼이 유튜브 영상이면 앱이 가로채지 않는 재생 주소로, 유튜브 홈·채널이면 안내
+$('grid').addEventListener('click',e=>{
+  if(document.body.classList.contains('editing')||e.target.closest('button'))return;
+  const a=e.target.closest('a.ch');if(!a)return;const u=a.getAttribute('href')||'';
+  if(!isYt(u))return;
+  const id=ytId(u);e.preventDefault();e.stopPropagation();
+  if(id){if(embedOK)showYt(u,id);else openOut(ytPlay(id,ytList(u)))}else ytAsk(u);
+},true);
 
 // ================= 탭 =================
 const TABS=[['tCh','pCh'],['tPl','pPl'],['tQ','pQ'],['tLib','pLib']];
@@ -545,7 +621,7 @@ function play(i){
   saveNow(true);cur=i;const x=files[i];
   v.src=x.url;$('now').textContent=x.f.name;$('au').style.display=isAudio(x.f)?'grid':'none';
   v.playbackRate=rate;renderList();
-  v.play().catch(()=>{});
+  v.play().catch(()=>{});primeBg();setMeta();
 }
 v.addEventListener('loadedmetadata',()=>{
   const x=files[cur];if(!x)return;x.dur=v.duration;renderList();
@@ -563,7 +639,7 @@ v.addEventListener('ended',()=>{const x=files[cur];if(x){L.pos[key(x.f)]={t:0,du
 v.addEventListener('play',()=>$('bPlay').textContent='⏸');
 v.addEventListener('pause',()=>$('bPlay').textContent='▶');
 v.addEventListener('error',()=>toast('이 파일은 재생할 수 없습니다'));
-$('bPlay').onclick=()=>v.paused?v.play().catch(()=>{}):v.pause();
+$('bPlay').onclick=()=>{if(v.paused){v.play().catch(()=>{});primeBg()}else v.pause()};
 $('bBack').onclick=()=>{v.currentTime=Math.max(0,v.currentTime-10)};
 $('bFwd').onclick=()=>{v.currentTime=Math.min(v.duration||0,v.currentTime+10)};
 $('bPrev').onclick=()=>cur>0?play(cur-1):toast('첫 영상입니다');
@@ -576,8 +652,61 @@ $('bPip').onclick=async()=>{
     if(v.requestPictureInPicture&&document.pictureInPictureEnabled!==false){await v.requestPictureInPicture();return}
     if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')){v.webkitSetPresentationMode(v.webkitPresentationMode==='picture-in-picture'?'inline':'picture-in-picture');return}
     throw 0;
-  }catch{toast('여기서는 화면 속 화면이 안 됩니다. 영상의 전체화면에서 PIP 버튼을 눌러 보세요')}
+  }catch{toast('여기서는 바로 안 돼요. ⛶ 전체화면으로 재생하다 홈으로 나가면 화면 위에 떠요')}
 };
+// ================= 화면 꺼도 소리 + 잠금 화면 조작 =================
+// 아이폰은 화면이 꺼지면 영상(video)을 멈추지만 소리(audio)는 계속 재생할 수 있어서,
+// 화면이 꺼질 때 같은 파일을 소리 전용으로 이어 틀고, 다시 켜지면 영상으로 돌아옴
+const bg=new Audio();bg.preload='auto';let bgMode=false,bgOn=store.get('airtv.bg',true);
+$('bBg').classList.toggle('on',bgOn);$('bBg').textContent=bgOn?'🎧 화면 꺼도 소리 계속':'🎧 화면 끄면 멈춤';
+$('bBg').onclick=()=>{bgOn=!bgOn;store.set('airtv.bg',bgOn);$('bBg').classList.toggle('on',bgOn);$('bBg').textContent=bgOn?'🎧 화면 꺼도 소리 계속':'🎧 화면 끄면 멈춤';toast(bgOn?'화면을 꺼도 소리가 계속 나와요':'화면을 끄면 멈춰요')};
+function primeBg(){ // 누른 순간에 소리 전용 재생기를 한 번 깨워 둬야 나중에 화면이 꺼져도 틀 수 있음
+  const x=files[cur];if(!x||!bgOn)return;
+  if(bg.dataset.u!==x.url){bg.dataset.u=x.url;bg.src=x.url}
+  bg.muted=true;const p=bg.play();if(p)p.then(()=>{if(!bgMode){bg.pause();bg.muted=false}}).catch(()=>{bg.muted=false});
+}
+const pipOn=()=>document.pictureInPictureElement===v||v.webkitPresentationMode==='picture-in-picture';
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+    if(bgOn&&!v.paused&&!pipOn()&&files[cur]){
+      const x=files[cur];if(bg.dataset.u!==x.url){bg.dataset.u=x.url;bg.src=x.url}
+      bg.currentTime=v.currentTime;bg.playbackRate=rate;bg.loop=v.loop;bg.muted=false;
+      bgMode=true;bg.play().then(()=>{v.pause()}).catch(()=>{bgMode=false});
+    }
+  }else if(bgMode){
+    bgMode=false;const x=files[cur];
+    if(x&&v.src!==x.url){v.src=x.url;$('now').textContent=x.f.name;renderList()}
+    const t=bg.currentTime,was=!bg.paused;bg.pause();
+    const go=()=>{v.currentTime=t;if(was)v.play().catch(()=>{})};
+    if(v.readyState>=1)go();else v.addEventListener('loadedmetadata',go,{once:true});
+  }
+});
+bg.addEventListener('ended',()=>{ // 화면 꺼진 채로 다음 영상 소리 이어 듣기
+  if(!bgMode||bg.loop)return;
+  if($('bAuto').classList.contains('on')&&cur<files.length-1){cur++;const x=files[cur];bg.dataset.u=x.url;bg.src=x.url;bg.play().catch(()=>{});setMeta()}
+});
+const act=()=>bgMode?bg:v;
+function setMeta(){
+  if(!('mediaSession' in navigator))return;const x=files[cur];if(!x)return;
+  try{navigator.mediaSession.metadata=new MediaMetadata({title:x.f.name.replace(/\.[^.]+$/,''),artist:'에어TV',album:'내 영상'})}catch{}
+}
+if('mediaSession' in navigator){
+  const ms=navigator.mediaSession,h=(a,f)=>{try{ms.setActionHandler(a,f)}catch{}};
+  h('play',()=>act().play());h('pause',()=>act().pause());
+  h('seekbackward',d=>{const e=act();e.currentTime=Math.max(0,e.currentTime-((d&&d.seekOffset)||10))});
+  h('seekforward',d=>{const e=act();e.currentTime=Math.min(e.duration||0,e.currentTime+((d&&d.seekOffset)||10))});
+  h('seekto',d=>{if(d&&d.seekTime!=null)act().currentTime=d.seekTime});
+  h('previoustrack',()=>{if(cur>0){if(bgMode){cur--;const x=files[cur];bg.dataset.u=x.url;bg.src=x.url;bg.play().catch(()=>{});setMeta()}else play(cur-1)}});
+  h('nexttrack',()=>{if(cur<files.length-1){if(bgMode){cur++;const x=files[cur];bg.dataset.u=x.url;bg.src=x.url;bg.play().catch(()=>{});setMeta()}else play(cur+1)}});
+  let posT=0;const pos=e=>{const n=Date.now();if(n-posT<1000)return;posT=n;try{if(e.duration&&isFinite(e.duration))ms.setPositionState({duration:e.duration,playbackRate:e.playbackRate||1,position:Math.min(e.currentTime,e.duration)})}catch{}};
+  v.addEventListener('timeupdate',()=>pos(v));bg.addEventListener('timeupdate',()=>{if(bgMode)pos(bg)});
+  v.addEventListener('play',()=>{ms.playbackState='playing'});v.addEventListener('pause',()=>{if(!bgMode)ms.playbackState='paused'});
+  bg.addEventListener('play',()=>{if(bgMode)ms.playbackState='playing'});bg.addEventListener('pause',()=>{if(bgMode)ms.playbackState='paused'});
+}
+// 화면 꺼진 사이 들은 위치도 이어 보기에 저장
+setInterval(()=>{if(bgMode&&!bg.paused&&files[cur]){const x=files[cur];L.pos[key(x.f)]={t:bg.currentTime,dur:bg.duration||0,at:Date.now(),name:x.f.name,from:'phone'};saveL()}},5000);
+v.addEventListener('play',()=>{setMeta();primeBg()});
+
 let rate=store.get('airtv.rate',1);
 const RATES=[0.75,1,1.25,1.5,2];
 function renderSpd(){$('spd').innerHTML=RATES.map(r=>`<button data-r="${r}" class="${r===rate?'on':''}">${r}×</button>`).join('')}
