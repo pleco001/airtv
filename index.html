@@ -329,6 +329,31 @@ const DEF=[
   {name:'NHK+',url:'https://plus.nhk.jp/'},
   {name:'유튜브',url:'https://m.youtube.com/'}
 ];
+const TV_PRESET=[
+  {cat:'한국',name:'KBS1 실시간',url:'https://onair.kbs.co.kr/index.html?sname=onair&stype=live&ch_code=11'},
+  {cat:'한국',name:'KBS2 실시간',url:'https://onair.kbs.co.kr/index.html?sname=onair&stype=live&ch_code=12'},
+  {cat:'한국',name:'MBC 실시간',url:'https://onair.imbc.com/'},
+  {cat:'한국',name:'SBS 실시간 (무료 로그인)',url:'https://www.sbs.co.kr/live/S01'},
+  {cat:'한국',name:'EBS 실시간',url:'https://www.ebs.co.kr/onair'},
+  {cat:'일본',name:'TVer 니혼TV',url:'https://tver.jp/live/ntv'},
+  {cat:'일본',name:'TVer TV아사히',url:'https://tver.jp/live/ex'},
+  {cat:'일본',name:'TVer TBS',url:'https://tver.jp/live/tbs'},
+  {cat:'일본',name:'TVer TV도쿄',url:'https://tver.jp/live/tx'},
+  {cat:'일본',name:'TVer 후지TV',url:'https://tver.jp/live/cx'},
+  {cat:'일본',name:'NHK WORLD (영어·해외 무료)',url:'https://www3.nhk.or.jp/nhkworld/en/live/'},
+  {cat:'중국',name:'CCTV-1 종합',url:'https://tv.cctv.com/live/cctv1/'},
+  {cat:'중국',name:'CCTV-4 국제',url:'https://tv.cctv.com/live/cctv4/'},
+  {cat:'중국',name:'CCTV-13 뉴스',url:'https://tv.cctv.com/live/cctv13/'},
+  {cat:'중국',name:'양스핀 (央视频)',url:'https://www.yangshipin.cn/'},
+  {cat:'중국',name:'CGTN (영어)',url:'https://www.cgtn.com/tv'}
+];
+const JP_OLD=/tver\.jp|tv-tokyo|nhk\.jp/;
+function addTvPreset(list){ // 기존 목록은 그대로 두고, 없는 채널만 뒤에 추가
+  const have=new Set(list.map(c=>c.url));
+  list.forEach(c=>{if(!c.cat&&JP_OLD.test(c.url))c.cat='일본'});
+  TV_PRESET.forEach(c=>{if(!have.has(c.url))list.push({...c})});
+  return list;
+}
 const L={
   channels:store.get('airtv.channels',null)||DEF.slice(),
   channelsAt:store.get('airtv.channelsAt',0),
@@ -339,6 +364,7 @@ const L={
   upAt:store.get('airtv.upAt',0),downAt:store.get('airtv.downAt',0)
 };
 const saveL=()=>{store.set('airtv.channels',L.channels);store.set('airtv.channelsAt',L.channelsAt);store.set('airtv.posmap',L.pos);store.set('airtv.queue',L.queue);store.set('airtv.library',L.library);store.set('airtv.auto',L.auto);store.set('airtv.upAt',L.upAt);store.set('airtv.downAt',L.downAt)};
+if(!store.get('airtv.tvPreset1',false)){L.channels=addTvPreset(L.channels);L.channelsAt=Date.now();store.set('airtv.tvPreset1',true);saveL()}
 // 예전 버전 이어보기 기록(airtv.pos:이름:크기) 옮기기
 try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);const m=k&&k.match(/^airtv\.pos:(.+):(\d+)$/);if(m){const t=+JSON.parse(localStorage.getItem(k));if(t>0&&!L.pos[m[1]+'|'+m[2]])L.pos[m[1]+'|'+m[2]]={t,dur:0,at:Date.now(),name:m[1]}}}}catch{}
 
@@ -501,7 +527,7 @@ function addCh(){
 }
 $('addBtn').onclick=addCh;
 $('nUrl').addEventListener('keydown',e=>{if(e.key==='Enter')addCh()});
-$('resetBtn').onclick=()=>{L.channels=DEF.slice();chEdit();toast('기본 채널로 되돌렸습니다')};
+$('resetBtn').onclick=()=>{L.channels=addTvPreset(DEF.map(c=>({...c})));chEdit();toast('기본 채널로 되돌렸습니다')};
 $('editBtn').onclick=()=>{const on=!document.body.classList.contains('editing');document.body.classList.toggle('editing',on);$('editBtn').textContent=on?'✔':'✏';$('editBtn').setAttribute('aria-label',on?'편집 끝내기':'채널 편집');$('editBtn').setAttribute('aria-pressed',on);if(on){if(chCat!=='전체'&&chCat!==NONE)$('nCat').value=chCat;$('nName').focus()}};
 // 아이콘을 길게 누르면 설명 (폰에는 마우스 올리기가 없어서)
 (()=>{let t=null,shown=false;const tip=$('tip');
