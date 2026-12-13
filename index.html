@@ -403,14 +403,22 @@ const RADIO_PRESET=[
   ['재즈','Classic Vinyl HD (스윙·빅밴드)','https://icecast.walmradio.com:8443/classic']
 ].map(([g,n,u])=>({cat:'음악',name:`[${g}] ${n}`,url:u+'#radio'}));
 function fixRadio(list){ // 한국에서 안 나온 방송은 빼고, 시험 통과한 방송을 추가
-  list=list.filter(c=>!RADIO_BAD.includes(c.url));
-  list.forEach(c=>{if(c.url==='https://stream.srg-ssr.ch/m/rsj/mp3_128#radio')c.name='[재즈] 스위스 재즈 라디오';if(c.url==='https://stream.srg-ssr.ch/m/rsc_de/mp3_128#radio')c.name='[클래식] 스위스 클래식 라디오';if(c.url==='https://uk2.streamingpulse.com/ssl/vcr1#radio')c.name='[클래식] 베니스 클래식 라디오'});
   return addTvPreset(list,RADIO_PRESET);
 }
+// 교수님이 직접 넣은 채널 (계정에 저장돼 있던 목록) — 빠졌으면 맨 앞에 그대로 되돌림. 이후 업데이트는 이 목록을 절대 바꾸지 않음
+const USER_RESTORE=[
+  {name:'TBS',url:'https://aqstream.com/jp/tbs/TBS'},
+  {name:'TV-Tokyo',url:'https://aqstream.com/jp/tvt/TV-Tokyo'},
+  {name:'Fuji-TV',url:'https://aqstream.com/jp/fuji/Fuji-TV'},
+  {name:'TV-Asahi',url:'https://aqstream.com/jp/tva/TV-Asahi'},
+  {name:'ktv',url:'https://tvzoa03.live/'},
+  {name:'유튜브',url:'https://www.youtube.com/'},
+  {name:'농구',url:'https://basketball-video.com/'}
+];
+function restoreUser(list){const have=new Set(list.map(c=>c.url));const miss=USER_RESTORE.filter(c=>!have.has(c.url)).map(c=>({...c}));return miss.concat(list)}
 const JP_OLD=/tver\.jp|tv-tokyo|nhk\.jp/;
 function addTvPreset(list,arr=TV_PRESET){ // 기존 목록은 그대로 두고, 없는 채널만 뒤에 추가
   const have=new Set(list.map(c=>c.url));
-  list.forEach(c=>{if(!c.cat&&JP_OLD.test(c.url))c.cat='일본'});
   arr.forEach(c=>{if(!have.has(c.url))list.push({...c})});
   return list;
 }
@@ -427,6 +435,7 @@ const saveL=()=>{store.set('airtv.channels',L.channels);store.set('airtv.channel
 if(!store.get('airtv.tvPreset1',false)){L.channels=addTvPreset(L.channels);L.channelsAt=Date.now();store.set('airtv.tvPreset1',true);saveL()}
 if(!store.get('airtv.musicPreset1',false)){L.channels=addTvPreset(L.channels,MUSIC_PRESET);L.channelsAt=Date.now();store.set('airtv.musicPreset1',true);saveL()}
 if(!store.get('airtv.radioFix2',false)){L.channels=fixRadio(L.channels);L.channelsAt=Date.now();store.set('airtv.radioFix2',true);saveL()}
+if(!store.get('airtv.userRestore1',false)){L.channels=restoreUser(L.channels);L.channelsAt=Date.now();store.set('airtv.userRestore1',true);saveL()}
 // 예전 버전 이어보기 기록(airtv.pos:이름:크기) 옮기기
 try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);const m=k&&k.match(/^airtv\.pos:(.+):(\d+)$/);if(m){const t=+JSON.parse(localStorage.getItem(k));if(t>0&&!L.pos[m[1]+'|'+m[2]])L.pos[m[1]+'|'+m[2]]={t,dur:0,at:Date.now(),name:m[1]}}}}catch{}
 
