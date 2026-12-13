@@ -26,6 +26,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 input[type=text],input[type=url]{width:100%;height:46px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.radioBar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(24,26,34,.96);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.radioBar.hide{display:none}.radioBar .rIc{font-size:22px}.radioBar .rTx{flex:1;min-width:0}.radioBar b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.radioBar small{color:#aab;font-size:12px}
+.radioBar button{width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:16px}
+body.hasRadio{padding-bottom:80px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
 </head>
@@ -80,7 +84,7 @@ body.editing .ch .tag{display:none}
 main{padding:0 16px 120px;max-width:720px;margin:0 auto}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.ch{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:96px;padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;overflow:hidden}
+.ch{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:96px;padding:50px 12px 12px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;overflow:hidden}
 .ch b{font-size:17px;line-height:1.25;word-break:keep-all}
 .ch small{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ch .dot{position:absolute;top:12px;left:12px;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:900;font-size:14px;color:#fff}
@@ -304,6 +308,8 @@ body.editing .add{display:flex}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:20}
 .toast.show{opacity:1;transform:translateX(-50%)}
 </style>
+<div class="radioBar hide" id="radioBar"><span class="rIc">📻</span><div class="rTx"><b id="radioNm"></b><small id="radioSt">연결 중…</small></div><button id="radioPP" aria-label="재생/멈춤">⏸</button><button id="radioX" aria-label="끄기">✕</button></div>
+<audio id="radio" preload="none" playsinline></audio>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -317,6 +323,19 @@ const norm=u=>{u=u.trim();if(!u)return'';if(!/^https?:\/\//i.test(u))u='https://
 const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'#';
 const hm=t=>{if(!t)return'—';const d=new Date(t),n=new Date();const p=x=>String(x).padStart(2,'0');return (d.toDateString()===n.toDateString()?'오늘 ':(d.getMonth()+1)+'/'+d.getDate()+' ')+p(d.getHours())+':'+p(d.getMinutes())};
 const fmtT=t=>{t=Math.max(0,Math.floor(t||0));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+// ================= 인터넷 라디오 (화면을 꺼도 계속 나옴) =================
+const isRadio=u=>/#radio$/i.test(u)||/\.(mp3|aac|m4a|ogg|opus)(\?|$)/i.test(u);
+let radioOn=false;const radio=document.getElementById('radio');
+function radioPlay(u,name){
+  const src=u.replace(/#radio$/i,'');
+  if(window.top!==window){openOut(src);toast('새 창에서 소리가 나와요 — 화면을 꺼도 계속 들려요');return} // claude.ai 안에서는 외부 소리를 막아서 새 창으로
+  radioOn=true;radio.src=src;document.getElementById('radioNm').textContent=name;document.getElementById('radioSt').textContent='연결 중…';
+  document.getElementById('radioBar').classList.remove('hide');document.body.classList.add('hasRadio');
+  try{if(typeof v!=='undefined')v.pause()}catch{}
+  radio.play().catch(()=>{document.getElementById('radioSt').textContent='▶를 눌러 재생하세요'});
+  if('mediaSession' in navigator)try{navigator.mediaSession.metadata=new MediaMetadata({title:name,artist:'에어TV 라디오',album:'음악'})}catch{}
+}
+function radioStop(){radioOn=false;radio.pause();radio.removeAttribute('src');radio.load();document.getElementById('radioBar').classList.add('hide');document.body.classList.remove('hasRadio')}
 const fmtSize=b=>!b?'':(b>=1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(0)+' MB');
 const embedOK=window.top===window;
 
@@ -347,11 +366,22 @@ const TV_PRESET=[
   {cat:'중국',name:'양스핀 (央视频)',url:'https://www.yangshipin.cn/'},
   {cat:'중국',name:'CGTN (영어)',url:'https://www.cgtn.com/tv'}
 ];
+const MUSIC_PRESET=[
+  {cat:'음악',name:'Lofi Girl 24시간 (로파이)',url:'https://www.youtube.com/channel/UCSJ4gkVC6NrvII8umztf0Ow/live'},
+  {cat:'음악',name:'Cafe Music BGM (카페 재즈·보사노바)',url:'https://www.youtube.com/channel/UCJhjE7wbdYAae1G25m0tHAA/live'},
+  {cat:'음악',name:'BrownHouse (전곡 이어 듣기)',url:'https://www.youtube.com/playlist?list=UUeSSm7LLjpdcsXglsACBcAA'},
+  {cat:'음악',name:'스위스 재즈 라디오',url:'https://stream.srg-ssr.ch/m/rsj/mp3_128#radio'},
+  {cat:'음악',name:'스위스 클래식 라디오',url:'https://stream.srg-ssr.ch/m/rsc_de/mp3_128#radio'},
+  {cat:'음악',name:'Jazz24 (재즈)',url:'https://live.wostreaming.net/direct/ppm-jazz24mp3-ibc1#radio'},
+  {cat:'음악',name:'SomaFM 소닉 유니버스 (모던 재즈)',url:'https://ice1.somafm.com/sonicuniverse-128-mp3#radio'},
+  {cat:'음악',name:'SomaFM 그루브 샐러드 (칠아웃)',url:'https://ice1.somafm.com/groovesalad-128-mp3#radio'},
+  {cat:'음악',name:'베니스 클래식 라디오',url:'https://uk2.streamingpulse.com/ssl/vcr1#radio'}
+];
 const JP_OLD=/tver\.jp|tv-tokyo|nhk\.jp/;
-function addTvPreset(list){ // 기존 목록은 그대로 두고, 없는 채널만 뒤에 추가
+function addTvPreset(list,arr=TV_PRESET){ // 기존 목록은 그대로 두고, 없는 채널만 뒤에 추가
   const have=new Set(list.map(c=>c.url));
   list.forEach(c=>{if(!c.cat&&JP_OLD.test(c.url))c.cat='일본'});
-  TV_PRESET.forEach(c=>{if(!have.has(c.url))list.push({...c})});
+  arr.forEach(c=>{if(!have.has(c.url))list.push({...c})});
   return list;
 }
 const L={
@@ -365,6 +395,7 @@ const L={
 };
 const saveL=()=>{store.set('airtv.channels',L.channels);store.set('airtv.channelsAt',L.channelsAt);store.set('airtv.posmap',L.pos);store.set('airtv.queue',L.queue);store.set('airtv.library',L.library);store.set('airtv.auto',L.auto);store.set('airtv.upAt',L.upAt);store.set('airtv.downAt',L.downAt)};
 if(!store.get('airtv.tvPreset1',false)){L.channels=addTvPreset(L.channels);L.channelsAt=Date.now();store.set('airtv.tvPreset1',true);saveL()}
+if(!store.get('airtv.musicPreset1',false)){L.channels=addTvPreset(L.channels,MUSIC_PRESET);L.channelsAt=Date.now();store.set('airtv.musicPreset1',true);saveL()}
 // 예전 버전 이어보기 기록(airtv.pos:이름:크기) 옮기기
 try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);const m=k&&k.match(/^airtv\.pos:(.+):(\d+)$/);if(m){const t=+JSON.parse(localStorage.getItem(k));if(t>0&&!L.pos[m[1]+'|'+m[2]])L.pos[m[1]+'|'+m[2]]={t,dur:0,at:Date.now(),name:m[1]}}}}catch{}
 
@@ -486,7 +517,7 @@ const NONE='미분류';let chCat='전체';
 const catOf=c=>(c.cat||'').trim()||NONE;
 function catList(){const l=[];for(const c of L.channels){const k=catOf(c);if(!l.includes(k))l.push(k)}if(l.includes(NONE)){l.splice(l.indexOf(NONE),1);l.push(NONE)}return l}
 function card(c,i){return `<a class="ch" href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">
-    <span class="dot" style="background:${COLORS[i%COLORS.length]}">${esc((c.name||'?').trim().charAt(0))}</span>${chCat==='전체'&&catList().length<2&&c.cat?`<span class="tag">${esc(c.cat)}</span>`:''}
+    <span class="dot" style="background:${COLORS[i%COLORS.length]}">${isRadio(c.url)?'📻':esc(Array.from((c.name||'?').trim())[0]||'?')}</span>${chCat==='전체'&&catList().length<2&&c.cat?`<span class="tag">${esc(c.cat)}</span>`:''}
     <b>${esc(c.name)}</b><small>${esc(host(c.url))}</small>
     <span class="ed"><button data-up="${i}" aria-label="앞으로">‹</button><button data-dn="${i}" aria-label="뒤로">›</button><button data-ed="${i}" aria-label="고치기">✎</button><button class="x" data-del="${i}" aria-label="삭제">✕</button></span></a>`}
 function renderCh(){
@@ -527,7 +558,7 @@ function addCh(){
 }
 $('addBtn').onclick=addCh;
 $('nUrl').addEventListener('keydown',e=>{if(e.key==='Enter')addCh()});
-$('resetBtn').onclick=()=>{L.channels=addTvPreset(DEF.map(c=>({...c})));chEdit();toast('기본 채널로 되돌렸습니다')};
+$('resetBtn').onclick=()=>{L.channels=addTvPreset(addTvPreset(DEF.map(c=>({...c}))),MUSIC_PRESET);chEdit();toast('기본 채널로 되돌렸습니다')};
 $('editBtn').onclick=()=>{const on=!document.body.classList.contains('editing');document.body.classList.toggle('editing',on);$('editBtn').textContent=on?'✔':'✏';$('editBtn').setAttribute('aria-label',on?'편집 끝내기':'채널 편집');$('editBtn').setAttribute('aria-pressed',on);if(on){if(chCat!=='전체'&&chCat!==NONE)$('nCat').value=chCat;$('nName').focus()}};
 // 아이콘을 길게 누르면 설명 (폰에는 마우스 올리기가 없어서)
 (()=>{let t=null,shown=false;const tip=$('tip');
@@ -540,11 +571,13 @@ $('editBtn').onclick=()=>{const on=!document.body.classList.contains('editing');
 renderCh();
 
 // 유튜브 링크
-const ytId=u=>{const m=u.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/);return m&&m[1]};
+const ytId=u=>{u=String(u);let m=u.match(/\/channel\/(UC[\w-]{22})\/live/);if(m)return'ch:'+m[1];m=u.match(/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/);if(m)return m[1];m=u.match(/\/playlist\?(?:.*&)?list=([\w-]+)/);return m?'pl:'+m[1]:null};
+// 채널 24시간 라이브(ch:)·재생목록(pl:)·영상 하나 → 퍼가기 주소 앞부분
+const ytBase=id=>id.startsWith('ch:')?`embed/live_stream?channel=${id.slice(3)}&`:id.startsWith('pl:')?`embed/videoseries?list=${id.slice(3)}&`:`embed/${id}?`;
 // youtube.com 주소는 아이폰이 유튜브 앱으로 넘겨 버리므로, 앱이 가로채지 않는 재생 주소(youtube-nocookie)로 엶
 const isYt=u=>/(^|\.)(youtube\.com|youtu\.be)$/i.test(host(u)||'');
-const ytList=u=>{const m=String(u).match(/[?&]list=([\w-]+)/);return m&&m[1]};
-const ytPlay=(id,list)=>`https://www.youtube-nocookie.com/embed/${id}?playsinline=1&autoplay=1&rel=0${list?'&list='+list:''}`;
+const ytList=u=>{if(/\/playlist\?/.test(String(u)))return null;const m=String(u).match(/[?&]list=([\w-]+)/);return m&&m[1]};
+const ytPlay=(id,list)=>`https://www.youtube-nocookie.com/${ytBase(id)}playsinline=1&autoplay=1&rel=0${list?'&list='+list:''}`;
 const openOut=u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()};
 $('ytGo').onclick=()=>{
   const u=norm($('ytUrl').value),id=ytId(u);
@@ -562,7 +595,7 @@ $('ytUrl').addEventListener('keydown',e=>{if(e.key==='Enter')$('ytGo').click()})
 //  - 폰 끄고 소리 유지: 페이지 안에서 재생 + 화면을 끈 뒤 잠금 화면 ▶로 이어 듣기
 let ytCur=null,ytT=0,ytMode='';
 function ytSrc(id,list,mode,t){
-  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&enablejsapi=1&playsinline=${mode==='pip'?0:1}${t>3?'&start='+Math.floor(t):''}${list?'&list='+list:''}`;
+  return `https://www.youtube-nocookie.com/${ytBase(id)}autoplay=1&rel=0&enablejsapi=1&playsinline=${mode==='pip'?0:1}${t>3?'&start='+Math.floor(t):''}${list?'&list='+list:''}`;
 }
 function showYt(u,id,mode){
   const list=ytList(u);if(!ytCur||ytCur.id!==id)ytT=0;ytCur={u,id,list};ytMode=mode||'';
@@ -591,6 +624,11 @@ function ytSwitch(mode){
   if(embedOK)showYt(ytCur.u,ytCur.id,m);
   else{ytMode=m;$('ytPip').classList.toggle('on',m==='pip');$('ytBg').classList.toggle('on',m==='bg');ytStep();if(m)openOut(ytSrc(ytCur.id,ytCur.list,m,0))}
 }
+radio.addEventListener('playing',()=>{$('radioSt').textContent='듣는 중 · 화면을 꺼도 계속 나와요';$('radioPP').textContent='⏸';if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing'});
+radio.addEventListener('pause',()=>{if(radioOn){$('radioSt').textContent='멈춤';$('radioPP').textContent='▶'}});
+radio.addEventListener('error',()=>{if(radioOn)$('radioSt').textContent='방송에 연결하지 못했어요'});
+$('radioPP').onclick=()=>{radio.paused?radio.play().catch(()=>{}):radio.pause()};
+$('radioX').onclick=radioStop;
 $('ytPip').onclick=()=>ytSwitch('pip');
 $('ytBg').onclick=()=>ytSwitch('bg');
 // 아이폰에서 Claude 앱 안으로 열었을 때: 사파리로 옮겨 쓰도록 안내 (홈 화면 앱·사파리에서는 닫아 두면 다시 안 뜸)
@@ -611,6 +649,7 @@ $('ytSheet').addEventListener('click',e=>{if(e.target.id==='ytSheet')$('ytSheet'
 $('grid').addEventListener('click',e=>{
   if(document.body.classList.contains('editing')||e.target.closest('button'))return;
   const a=e.target.closest('a.ch');if(!a)return;const u=a.getAttribute('href')||'';
+  if(isRadio(u)){e.preventDefault();e.stopPropagation();radioPlay(u,(a.querySelector('b')||a).textContent.trim());return}
   if(!isYt(u))return;
   const id=ytId(u);e.preventDefault();e.stopPropagation();
   if(id){if(embedOK)showYt(u,id);else{$('ytUrl').value=u;$('ytGo').click();$('ytOut').scrollIntoView({behavior:'smooth',block:'center'})}}else ytAsk(u);
@@ -750,7 +789,7 @@ bg.addEventListener('ended',()=>{ // 화면 꺼진 채로 다음 영상 소리 �
   if(!bgMode||bg.loop)return;
   if($('bAuto').classList.contains('on')&&cur<files.length-1){cur++;const x=files[cur];bg.dataset.u=x.url;bg.src=x.url;bg.play().catch(()=>{});setMeta()}
 });
-const act=()=>bgMode?bg:v;
+const act=()=>radioOn?radio:(bgMode?bg:v);
 function setMeta(){
   if(!('mediaSession' in navigator))return;const x=files[cur];if(!x)return;
   try{navigator.mediaSession.metadata=new MediaMetadata({title:x.f.name.replace(/\.[^.]+$/,''),artist:'에어TV',album:'내 영상'})}catch{}
