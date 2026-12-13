@@ -416,6 +416,31 @@ const USER_RESTORE=[
   {name:'농구',url:'https://basketball-video.com/'}
 ];
 function restoreUser(list){const have=new Set(list.map(c=>c.url));const miss=USER_RESTORE.filter(c=>!have.has(c.url)).map(c=>({...c}));return miss.concat(list)}
+const UPL=id=>'https://www.youtube.com/playlist?list=UU'+id.slice(2), LIVE=id=>'https://www.youtube.com/channel/'+id+'/live';
+const ANIME_AI_PRESET=[
+  ['애니','뮤즈 애니 코리아',UPL('UC7DsO4Mp7bIwcJcAQ7NcD0w')],
+  ['애니','애니플러스',UPL('UCciFL1bEM7JxsFX4W2HzqnA')],
+  ['애니','애니맥스 플러스',UPL('UCoRvzCqBhPi2LPOzpqrHY3A')],
+  ['애니','투니버스',UPL('UCMIclL_bqlsiy2eP6tNfORw')],
+  ['애니','포켓몬 공식 (한국)',UPL('UCAhmOb9JWkI2HV_KIe9X_3A')],
+  ['애니','ガンダムチャンネル (건담)',UPL('UC7wu64jFsV02bbu6UHUd7JA')],
+  ['애니','東映アニメーション (토에이)',UPL('UCLhgIX2L5ZCaWdlaxR_oTAg')],
+  ['애니','フル☆アニメTV (고단샤 전편 공개)',UPL('UCnBj9CULLD4Zbk_uZh2hnZQ')],
+  ['애니','TMSアニメ公式 (TMS)',UPL('UCkVvAm5jb62IMIJQj4wPVGA')],
+  ['애니','あたしンち公式 (아따맘마)',UPL('UCkwJXqFl-9VVvK9udYCFjMw')],
+  ['AI 라이브','14번지 LP가게 (재즈 이어 듣기)',UPL('UCelPmQpSK7jeyh-VdG-lNRw')],
+  ['AI 라이브','BrownHouse (Rain Is Fine by Me)',UPL('UCAG9ypGp-SsA7piF6Kk2bIQ')],
+  ['AI 라이브','The Velvet Cat Lounge (빈티지 재즈 카페)',LIVE('UCw-beZQ5Q0eByuueJFjlziA')],
+  ['AI 라이브','The Sunday Parlor (누아르 재즈)',LIVE('UCnuBtLCtVyvc2jQGN0tjEPw')],
+  ['AI 라이브','사랑의 문장 (카페 재즈)',LIVE('UC_GeLXTeq97kEiZhgmex4bA')],
+  ['AI 라이브','SundayToast (잔잔한 카페 감성)',LIVE('UCua2IhdyzxWdMBA7PFLo8Mg')],
+  ['AI 라이브','달빛라운지 (감성 발라드)',LIVE('UC5RQyq30rqvnrzfAL2Pcdxw')],
+  ['AI 라이브','데일리웨이브 (중간광고 없음)',LIVE('UCTwDPqXns1W-qzu5dSRbUgA')],
+  ['AI 라이브','POLY Piano 폴리피아노',LIVE('UCYoMBwbATygYSCJU-UO8X6g')],
+  ['AI 라이브','cherry cafe (한남동 카페)',LIVE('UCbGe5jill2XY05_TGvtKiPQ')],
+  ['AI 라이브','Tokyo WFH Radio (시티팝)',LIVE('UCfbLFe1gfsrNlJ6CqlFDOfQ')],
+  ['AI 라이브','옥탑방 radio (90s 발라드)',LIVE('UCNuMllA3QhgfWdTtA3CojtQ')]
+].map(([cat,name,url])=>({cat,name,url}));
 const JP_OLD=/tver\.jp|tv-tokyo|nhk\.jp/;
 function addTvPreset(list,arr=TV_PRESET){ // 기존 목록은 그대로 두고, 없는 채널만 뒤에 추가
   const have=new Set(list.map(c=>c.url));
@@ -436,6 +461,7 @@ if(!store.get('airtv.tvPreset1',false)){L.channels=addTvPreset(L.channels);L.cha
 if(!store.get('airtv.musicPreset1',false)){L.channels=addTvPreset(L.channels,MUSIC_PRESET);L.channelsAt=Date.now();store.set('airtv.musicPreset1',true);saveL()}
 if(!store.get('airtv.radioFix2',false)){L.channels=fixRadio(L.channels);L.channelsAt=Date.now();store.set('airtv.radioFix2',true);saveL()}
 if(!store.get('airtv.userRestore1',false)){L.channels=restoreUser(L.channels);L.channelsAt=Date.now();store.set('airtv.userRestore1',true);saveL()}
+if(!store.get('airtv.animeAi1',false)){L.channels=addTvPreset(L.channels,ANIME_AI_PRESET);L.channelsAt=Date.now();store.set('airtv.animeAi1',true);saveL()}
 // 예전 버전 이어보기 기록(airtv.pos:이름:크기) 옮기기
 try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);const m=k&&k.match(/^airtv\.pos:(.+):(\d+)$/);if(m){const t=+JSON.parse(localStorage.getItem(k));if(t>0&&!L.pos[m[1]+'|'+m[2]])L.pos[m[1]+'|'+m[2]]={t,dur:0,at:Date.now(),name:m[1]}}}}catch{}
 
