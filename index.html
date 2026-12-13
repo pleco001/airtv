@@ -372,11 +372,41 @@ const MUSIC_PRESET=[
   {cat:'음악',name:'BrownHouse (전곡 이어 듣기)',url:'https://www.youtube.com/playlist?list=UUeSSm7LLjpdcsXglsACBcAA'},
   {cat:'음악',name:'스위스 재즈 라디오',url:'https://stream.srg-ssr.ch/m/rsj/mp3_128#radio'},
   {cat:'음악',name:'스위스 클래식 라디오',url:'https://stream.srg-ssr.ch/m/rsc_de/mp3_128#radio'},
-  {cat:'음악',name:'Jazz24 (재즈)',url:'https://live.wostreaming.net/direct/ppm-jazz24mp3-ibc1#radio'},
-  {cat:'음악',name:'SomaFM 소닉 유니버스 (모던 재즈)',url:'https://ice1.somafm.com/sonicuniverse-128-mp3#radio'},
-  {cat:'음악',name:'SomaFM 그루브 샐러드 (칠아웃)',url:'https://ice1.somafm.com/groovesalad-128-mp3#radio'},
   {cat:'음악',name:'베니스 클래식 라디오',url:'https://uk2.streamingpulse.com/ssl/vcr1#radio'}
 ];
+const RADIO_BAD=['https://live.wostreaming.net/direct/ppm-jazz24mp3-ibc1#radio','https://ice1.somafm.com/sonicuniverse-128-mp3#radio','https://ice1.somafm.com/groovesalad-128-mp3#radio'];
+const RADIO_PRESET=[
+  ['오페라','France Musique 오페라','https://icecast.radiofrance.fr/francemusiqueopera-hifi.aac'],
+  ['오페라','Classic.nl 오페라','https://classic.nl/streams/?s=opera'],
+  ['오페라','클래식 라디오 오페라 (루마니아)','https://live.radioclasic.com/listen/radio_clasic_opera/live.mp3'],
+  ['오페라','An Opera Celebration','https://mpc1.mediacp.eu/stream/beethoveninsequence'],
+  ['오페라','Radio Noise 오페라','https://operalive.radionoise.ro:9126/stream'],
+  ['오페라','파바로티 라디오','https://drive.uber.radio/uber/crlucianopavarotti/icecast.audio'],
+  ['오페라','마리아 칼라스 라디오','https://drive.uber.radio/uber/crmariacallas/icecast.audio'],
+  ['오페라','베르디 라디오','https://drive.uber.radio/uber/crverdi/icecast.audio'],
+  ['바이올린','비발디 라디오','https://drive.uber.radio/uber/crvivaldi/icecast.audio'],
+  ['바이올린','비발디 (루마니아 클래식)','https://live.radioclasic.com/listen/radio_clasic_vivaldi/live.mp3'],
+  ['첼로','자클린 뒤 프레 (첼로)','https://drive.uber.radio/uber/crjacquelinedurpre/icecast.audio'],
+  ['실내악','Your Classical 실내악 (현악·피아노)','https://chambermusic.stream.publicradio.org/chambermusic.mp3'],
+  ['클래식','MPR 클래식 24시간','https://cms.stream.publicradio.org/cms.mp3'],
+  ['클래식','BR-Klassik (독일)','https://dispatcher.rndfnk.com/br/brklassik/live/mp3/high'],
+  ['클래식','Radio Classique (프랑스)','https://radioclassique.ice.infomaniak.ch/radioclassique-high.mp3'],
+  ['클래식','Classic FM Calm (영국)','https://media-ice.musicradio.com/ClassicFMCalmMP3'],
+  ['클래식','Klassik Radio (독일)','https://live.streams.klassikradio.de/klassikradio-deutschland/stream/mp3'],
+  ['재즈','Jazz Radio (프랑스)','https://jazzradio.ice.infomaniak.ch/jazzradio-high.aac'],
+  ['재즈','SmoothJazz.com','https://smoothjazz.cdnstream1.com/2585_128.mp3'],
+  ['재즈','Smooth Jazz Lounge','https://radio4.vip-radios.fm:18060/stream-128kmp3-SmoothJazzLounge'],
+  ['재즈','Smooth Jazz Deluxe','https://cast1.torontocast.com:4490/;'],
+  ['재즈','SmoothJazz.com.pl (고음질)','https://bcast.vigormultimedia.com:48888/sjcompl320mp3'],
+  ['재즈','인스트루멘털 재즈','https://jfm1.hostingradio.ru:14536/ijstream.mp3'],
+  ['재즈','애시드 재즈','https://mpc1.mediacp.eu:8356/stream'],
+  ['재즈','Classic Vinyl HD (스윙·빅밴드)','https://icecast.walmradio.com:8443/classic']
+].map(([g,n,u])=>({cat:'음악',name:`[${g}] ${n}`,url:u+'#radio'}));
+function fixRadio(list){ // 한국에서 안 나온 방송은 빼고, 시험 통과한 방송을 추가
+  list=list.filter(c=>!RADIO_BAD.includes(c.url));
+  list.forEach(c=>{if(c.url==='https://stream.srg-ssr.ch/m/rsj/mp3_128#radio')c.name='[재즈] 스위스 재즈 라디오';if(c.url==='https://stream.srg-ssr.ch/m/rsc_de/mp3_128#radio')c.name='[클래식] 스위스 클래식 라디오';if(c.url==='https://uk2.streamingpulse.com/ssl/vcr1#radio')c.name='[클래식] 베니스 클래식 라디오'});
+  return addTvPreset(list,RADIO_PRESET);
+}
 const JP_OLD=/tver\.jp|tv-tokyo|nhk\.jp/;
 function addTvPreset(list,arr=TV_PRESET){ // 기존 목록은 그대로 두고, 없는 채널만 뒤에 추가
   const have=new Set(list.map(c=>c.url));
@@ -396,6 +426,7 @@ const L={
 const saveL=()=>{store.set('airtv.channels',L.channels);store.set('airtv.channelsAt',L.channelsAt);store.set('airtv.posmap',L.pos);store.set('airtv.queue',L.queue);store.set('airtv.library',L.library);store.set('airtv.auto',L.auto);store.set('airtv.upAt',L.upAt);store.set('airtv.downAt',L.downAt)};
 if(!store.get('airtv.tvPreset1',false)){L.channels=addTvPreset(L.channels);L.channelsAt=Date.now();store.set('airtv.tvPreset1',true);saveL()}
 if(!store.get('airtv.musicPreset1',false)){L.channels=addTvPreset(L.channels,MUSIC_PRESET);L.channelsAt=Date.now();store.set('airtv.musicPreset1',true);saveL()}
+if(!store.get('airtv.radioFix2',false)){L.channels=fixRadio(L.channels);L.channelsAt=Date.now();store.set('airtv.radioFix2',true);saveL()}
 // 예전 버전 이어보기 기록(airtv.pos:이름:크기) 옮기기
 try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);const m=k&&k.match(/^airtv\.pos:(.+):(\d+)$/);if(m){const t=+JSON.parse(localStorage.getItem(k));if(t>0&&!L.pos[m[1]+'|'+m[2]])L.pos[m[1]+'|'+m[2]]={t,dur:0,at:Date.now(),name:m[1]}}}}catch{}
 
@@ -558,7 +589,7 @@ function addCh(){
 }
 $('addBtn').onclick=addCh;
 $('nUrl').addEventListener('keydown',e=>{if(e.key==='Enter')addCh()});
-$('resetBtn').onclick=()=>{L.channels=addTvPreset(addTvPreset(DEF.map(c=>({...c}))),MUSIC_PRESET);chEdit();toast('기본 채널로 되돌렸습니다')};
+$('resetBtn').onclick=()=>{L.channels=fixRadio(addTvPreset(addTvPreset(DEF.map(c=>({...c}))),MUSIC_PRESET));chEdit();toast('기본 채널로 되돌렸습니다')};
 $('editBtn').onclick=()=>{const on=!document.body.classList.contains('editing');document.body.classList.toggle('editing',on);$('editBtn').textContent=on?'✔':'✏';$('editBtn').setAttribute('aria-label',on?'편집 끝내기':'채널 편집');$('editBtn').setAttribute('aria-pressed',on);if(on){if(chCat!=='전체'&&chCat!==NONE)$('nCat').value=chCat;$('nName').focus()}};
 // 아이콘을 길게 누르면 설명 (폰에는 마우스 올리기가 없어서)
 (()=>{let t=null,shown=false;const tip=$('tip');
