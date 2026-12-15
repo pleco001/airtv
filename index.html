@@ -657,29 +657,13 @@ const isYt=u=>/(^|\.)(youtube\.com|youtu\.be)$/i.test(host(u)||'');
 const ytList=u=>{if(/\/playlist\?/.test(String(u)))return null;const m=String(u).match(/[?&]list=([\w-]+)/);return m&&m[1]};
 const ytPlay=(id,list)=>`https://www.youtube-nocookie.com/${ytBase(id)}playsinline=1&autoplay=1&rel=0${list?'&list='+list:''}`;
 const openOut=u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()};
-// 방송 채널은 구글 크롬 앱으로 열기 (크롬이 없으면 기본 브라우저로)
-function openChrome(u){
-  const ua=navigator.userAgent;
-  const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  const android=/Android/i.test(ua);
-  if(!ios&&!android){openOut(u);return}
-  let target;
-  if(ios)target=u.replace(/^https:/i,'googlechromes:').replace(/^http:/i,'googlechrome:');
-  else{try{const x=new URL(u);target='intent://'+x.host+x.pathname+x.search+'#Intent;scheme='+x.protocol.replace(':','')+';package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(u)+';end'}catch{openOut(u);return}}
-  let left=false;
-  const mark=()=>{left=true};
-  document.addEventListener('visibilitychange',mark,{once:true});
-  window.addEventListener('pagehide',mark,{once:true});
-  location.href=target;
-  setTimeout(()=>{if(!left&&!document.hidden){toast('크롬 앱이 없어 기본 브라우저로 열었어요');openOut(u)}},1400);
-}
 $('ytGo').onclick=()=>{
   const u=norm($('ytUrl').value),id=ytId(u);
   if(!u){$('ytUrl').focus();return}
   if(id&&embedOK){showYt(u,id);return}
   if(id){ytCur={u,id,list:ytList(u)};ytMode='';$('ytOut').classList.remove('hide');$('ytPip').classList.remove('on');$('ytBg').classList.remove('on');ytStep();$('ytNote').textContent='재생 방식을 고르면 유튜브 재생 화면이 열려요. (유튜브 앱으로는 넘어가지 않아요)'}
   else if(isYt(u))ytAsk(u);
-  else openChrome(u);
+  else openOut(u);
 };
 $('ytUrl').addEventListener('keydown',e=>{if(e.key==='Enter')$('ytGo').click()});
 // 페이지 안에서 바로 재생
@@ -735,7 +719,7 @@ $('ytBg').onclick=()=>ytSwitch('bg');
   window.showSafariTip=()=>{$('sfBan').classList.remove('hide');window.scrollTo({top:0,behavior:'smooth'})};
   document.addEventListener('click',e=>{if(e.target.closest('.sfShow')){e.preventDefault();window.showSafariTip()}});
 })();
-function ytAsk(u){$('ytAnyway').href=u;$('ytAnyway').onclick=e=>{e.preventDefault();openChrome(u)};$('ytSheet').classList.add('on')}
+function ytAsk(u){$('ytAnyway').href=u;$('ytSheet').classList.add('on')}
 $('ytNo').onclick=()=>$('ytSheet').classList.remove('on');
 $('ytAnyway').addEventListener('click',()=>setTimeout(()=>$('ytSheet').classList.remove('on'),300));
 $('ytSheet').addEventListener('click',e=>{if(e.target.id==='ytSheet')$('ytSheet').classList.remove('on')});
@@ -744,7 +728,7 @@ $('grid').addEventListener('click',e=>{
   if(document.body.classList.contains('editing')||e.target.closest('button'))return;
   const a=e.target.closest('a.ch');if(!a)return;const u=a.getAttribute('href')||'';
   if(isRadio(u)){e.preventDefault();e.stopPropagation();radioPlay(u,(a.querySelector('b')||a).textContent.trim());return}
-  if(!isYt(u)){e.preventDefault();e.stopPropagation();openChrome(u);return} // 방송 사이트 채널은 크롬으로
+  if(!isYt(u))return;
   const id=ytId(u);e.preventDefault();e.stopPropagation();
   if(id){if(embedOK)showYt(u,id);else{$('ytUrl').value=u;$('ytGo').click();$('ytOut').scrollIntoView({behavior:'smooth',block:'center'})}}else ytAsk(u);
 },true);
