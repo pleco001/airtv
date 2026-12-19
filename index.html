@@ -341,6 +341,7 @@ body.editing .add{display:flex}
   </div>
   <video id="cvVideo" class="hide" playsinline autoplay controls style="width:100%;flex:1;min-height:0;background:#000;border-radius:12px;object-fit:contain"></video>
   <div id="cvBar" class="hide" style="display:flex;gap:8px">
+    <button id="cvSound" style="flex:1">🔊 소리 켜기</button>
     <button id="cvFull" style="flex:1">전체 화면</button>
     <button id="cvLeave" style="flex:1">나가기</button>
   </div>
@@ -1106,7 +1107,7 @@ async function castStart(){
     draw();
     const stream=comp.captureStream(15);
     if(micTrack)stream.addTrack(micTrack);
-    const vt=stream.getVideoTracks()[0];if(vt)vt.contentHint='detail';
+    const vt=stream.getVideoTracks()[0];if(vt){vt.contentHint='detail';if(vt.requestFrame)setInterval(()=>{if(castOn)try{vt.requestFrame()}catch{}},500)}
     const r=await castApi('castHost',{room,key:castKey});
     if(r.error==='taken')throw new Error('이미 다른 사람이 쓰는 방 코드예요. 새 방 코드를 눌러 주세요.');
     if(!r.ok)throw new Error('구글 동기화 서버에 연결하지 못했어요. Code.gs를 새 버전으로 다시 배포했는지 확인해 주세요.');
@@ -1199,7 +1200,7 @@ window.addEventListener('pagehide',()=>{if(castOn)castCleanup()});
       myId=r.id;
       say(r.hostOnline?'강사와 연결하는 중… 몇 초 걸려요.':'강사가 아직 송출을 시작하지 않았어요. 시작하면 자동으로 연결돼요.');
       pc=new RTCPeerConnection({iceServers:CAST_ICE});
-      pc.ontrack=e=>{const v=$('cvVideo');v.srcObject=e.streams[0];v.classList.remove('hide');
+      pc.ontrack=e=>{const v=$('cvVideo');v.muted=true;v.srcObject=e.streams[0];v.classList.remove('hide');
         $('cvJoin').classList.add('hide');$('cvBar').classList.remove('hide');v.play().catch(()=>{})};
       pc.onicecandidate=e=>{if(e.candidate)send({cand:e.candidate})};
       pc.onconnectionstatechange=()=>{
@@ -1226,6 +1227,7 @@ window.addEventListener('pagehide',()=>{if(castOn)castCleanup()});
       poll();
     }catch(e){say(e.message||'들어가지 못했어요.');$('cvGo').disabled=false}
   };
+  $('cvSound').onclick=()=>{const v=$('cvVideo');v.muted=false;v.play().catch(()=>{});$('cvSound').textContent='🔊 소리 켜짐'};
   $('cvFull').onclick=()=>{const v=$('cvVideo');
     if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();
     else if(v.requestFullscreen)v.requestFullscreen().catch(()=>{})};
