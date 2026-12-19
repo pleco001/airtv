@@ -72,7 +72,7 @@ body.editing .ch .tag{display:none}
 .sheet .bd b{font-size:17px}
 .sheet .r{display:flex;gap:8px}.sheet .r>*{flex:1}
 </style>
-<header><h1>에어<i>TV</i></h1><button id="syncBtn" class="sync" aria-haspopup="dialog" data-tip="동기화 — PC 앱과 채널·이어 보기·예약·보관함을 맞춰요"><span class="sd" id="syncDot"></span><span class="ico">☁</span><span id="syncTxt" class="sr">동기화</span></button><button id="editBtn" class="ib" aria-pressed="false" aria-label="채널 편집" data-tip="채널 편집 — 이름·카테고리·순서 바꾸기, 추가·삭제">✏</button></header>
+<header><h1>에어<i>TV</i></h1><button id="syncBtn" class="sync" aria-haspopup="dialog" data-tip="동기화 — PC 앱과 채널·이어 보기·예약·보관함을 맞춰요"><span class="sd" id="syncDot"></span><span class="ico">☁</span><span id="syncTxt" class="sr">동기화</span></button><button id="reloadBtn" class="ib" aria-label="새로고침" data-tip="새로고침 — 최신 화면으로 다시 불러와요">🔄</button><button id="editBtn" class="ib" aria-pressed="false" aria-label="채널 편집" data-tip="채널 편집 — 이름·카테고리·순서 바꾸기, 추가·삭제">✏</button></header>
 <div class="tabs" role="tablist">
   <button role="tab" id="tCh" aria-selected="true">📺 채널</button>
   <button role="tab" id="tPl" aria-selected="false">▶ 내 영상</button>
@@ -1239,6 +1239,7 @@ window.addEventListener('pagehide',()=>{if(castOn)castCleanup()});
   };
 })();
 
+$('reloadBtn').onclick=()=>location.reload();
 initSync();
 }
 </script>
