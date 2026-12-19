@@ -1102,9 +1102,8 @@ async function castStart(){
           g.fillStyle='#000';g.fillRect(x-3,y-3,w+6,h+6);g.drawImage(cv,x,y,w,h);
         }
       }
-      castRaf=requestAnimationFrame(draw);
     };
-    draw();
+    draw();castRaf=setInterval(draw,100);
     const stream=comp.captureStream(15);
     if(micTrack)stream.addTrack(micTrack);
     const vt=stream.getVideoTracks()[0];if(vt){vt.contentHint='detail';if(vt.requestFrame)setInterval(()=>{if(castOn)try{vt.requestFrame()}catch{}},500)}
@@ -1164,7 +1163,7 @@ async function castSignal(p,d){
   else if(d.cand){if(p.pc.remoteDescription)await p.pc.addIceCandidate(d.cand).catch(()=>{});else p.pend.push(d.cand)}
 }
 function castCleanup(){
-  cancelAnimationFrame(castRaf);clearTimeout(castPollT);
+  clearInterval(castRaf);clearTimeout(castPollT);
   for(const p of castPeers.values()){try{p.pc.close()}catch{}}
   castPeers.clear();castListUI();
   if(castMedia){castMedia.srcs.forEach(s=>s.getTracks().forEach(tr=>tr.stop()));
