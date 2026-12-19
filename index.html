@@ -78,6 +78,7 @@ body.editing .ch .tag{display:none}
   <button role="tab" id="tPl" aria-selected="false">▶ 내 영상</button>
   <button role="tab" id="tQ" aria-selected="false">⏬ 예약</button>
   <button role="tab" id="tLib" aria-selected="false">🗂 보관함</button>
+  <button role="tab" id="tLec" aria-selected="false">🎓 강의</button>
 </div>
 
 <style>
@@ -275,6 +276,60 @@ body.editing .add{display:flex}
   <input type="text" id="libQ" placeholder="파일 이름 검색" autocomplete="off" style="margin-bottom:10px">
   <div id="libList"></div>
   <p class="note">영상 파일 자체는 PC에 있습니다. 폰에서 보려면 PC에서 아이폰 ‘파일’ 앱(iCloud Drive)으로 옮긴 뒤 ‘내 영상’에서 고르세요. 같은 파일이면 PC에서 보던 위치부터 이어서 재생합니다.</p>
+</section>
+
+<section id="pLec" class="hide">
+<style>
+.bdWrap{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#fff;aspect-ratio:16/9;touch-action:none}
+.bdWrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#bdInk{touch-action:none;cursor:crosshair}
+.bdTools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.bdTools button{min-height:40px;padding:0 10px;font-size:14px}
+.bdTools button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sw2{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);padding:0;min-height:0}
+.sw2.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+#castCam{width:100%;aspect-ratio:16/9;border-radius:12px;background:#000;object-fit:cover}
+.liveDot{display:none;background:#c62f2a;color:#fff;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700}
+.liveDot.on{display:inline}
+</style>
+  <div class="box">
+    <h2>✏️ 판서 <span class="liveDot" id="liveDot">● 송출 중</span></h2>
+    <div class="bdWrap" id="bdWrap"><canvas id="bdBg" width="1280" height="720"></canvas><canvas id="bdInk" width="1280" height="720"></canvas></div>
+    <div class="bdTools" id="bdColors"></div>
+    <div class="bdTools">
+      <span style="font-size:13px;color:var(--mute)">굵기</span>
+      <input type="range" id="bdW" min="2" max="28" value="6" style="flex:1;min-width:80px">
+      <button id="bdErase">지우개</button>
+      <button id="bdUndo">↩ 되돌리기</button>
+      <button id="bdClear">전부 지우기</button>
+    </div>
+    <div class="bdTools">
+      <button id="bdDark">검은 칠판</button>
+      <label style="flex:1"><button id="bdPhotoBtn" style="width:100%">사진·그림 깔기</button><input type="file" id="bdPhoto" accept="image/*" class="hide"></label>
+      <button id="bdSave">PNG 저장</button>
+    </div>
+    <p class="note">손가락이나 애플펜슬로 바로 그을 수 있어요. 펜 필압이 있으면 세게 누를수록 굵어져요.</p>
+  </div>
+
+  <div class="box">
+    <h2>📡 학생 송출</h2>
+    <div class="seg" id="castSrc">
+      <button data-src="board" class="on">판서 화면</button>
+      <button data-src="both">판서+카메라</button>
+      <button data-src="cam">카메라만</button>
+    </div>
+    <video id="castCam" class="hide" playsinline muted autoplay style="margin-top:8px"></video>
+    <div class="r" style="margin-top:8px"><input type="url" id="castSrv" placeholder="송출 서버 주소 (https://...)" inputmode="url" autocomplete="off"></div>
+    <div class="r" style="margin-top:6px"><input type="text" id="castRoom" placeholder="방 코드" maxlength="12" autocomplete="off" style="flex:1"><button id="castNewRoom">새 방 코드</button></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="castMic" checked style="width:18px;height:18px"> 마이크 소리 함께 보내기</label>
+    <div class="r" style="margin-top:10px"><button class="pri" id="castGo" style="flex:1;min-height:50px;font-weight:700">▶ 송출 시작</button></div>
+    <p class="note" id="castMsg"></p>
+    <p class="note">학생에게 알려줄 주소<br><b id="castLink" style="word-break:break-all;color:var(--ink)">-</b>
+    <button id="castCopy" style="min-height:34px;margin-left:6px">복사</button></p>
+    <p class="note">접속 학생 <b id="castCnt">0</b>명 <span id="castList"></span></p>
+    <p class="note">아이폰 브라우저는 폰 화면 자체를 캡처할 수 없어서, 송출 화면은 판서와 카메라로 구성돼요.
+    서버 주소는 PC 에어TV 송출 창의 인터넷 공개 주소(터널 주소)를 넣으세요. http 주소는 이 페이지(https)에서 브라우저가 막아요.</p>
+  </div>
 </section>
 </main>
 
@@ -734,7 +789,7 @@ $('grid').addEventListener('click',e=>{
 },true);
 
 // ================= 탭 =================
-const TABS=[['tCh','pCh'],['tPl','pPl'],['tQ','pQ'],['tLib','pLib']];
+const TABS=[['tCh','pCh'],['tPl','pPl'],['tQ','pQ'],['tLib','pLib'],['tLec','pLec']];
 function tab(i){
   TABS.forEach(([t,p],k)=>{$(t).setAttribute('aria-selected',k===i);$(p).classList.toggle('hide',k!==i)});
   $('editBtn').classList.toggle('hide',i!==0);
@@ -742,7 +797,7 @@ function tab(i){
   store.set('airtv.tab',i);
 }
 TABS.forEach(([t],k)=>$(t).onclick=()=>tab(k));
-tab(Math.min(3,Math.max(0,+store.get('airtv.tab',0)||0)));
+tab(Math.min(TABS.length-1,Math.max(0,+store.get('airtv.tab',0)||0)));
 
 // ================= PC 다운로드 예약 =================
 const FMTS=[['best','최고 화질'],['p1080','1080p'],['p720','720p'],['mp3','MP3 소리']];
@@ -894,6 +949,208 @@ const RATES=[0.75,1,1.25,1.5,2];
 function renderSpd(){$('spd').innerHTML=RATES.map(r=>`<button data-r="${r}" class="${r===rate?'on':''}">${r}×</button>`).join('')}
 $('spd').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;rate=+b.dataset.r;v.playbackRate=rate;store.set('airtv.rate',rate);renderSpd()});
 renderSpd();
+
+
+// ================= 강의: 판서 + 학생 송출 =================
+const bdBg=$('bdBg'),bdInk=$('bdInk'),bgx=bdBg.getContext('2d'),igx=bdInk.getContext('2d');
+let bdDark=false,bdImg=null,bdColor='#111111',bdErase=false,bdStrokes=[],bdCur=null;
+const BD_COLORS=[['#111111','검정'],['#e0443e','빨강'],['#2563eb','파랑'],['#16a34a','초록'],['#f59e0b','노랑'],['#ffffff','흰색']];
+$('bdColors').innerHTML=BD_COLORS.map(([c,n])=>`<button class="sw2${c===bdColor?' on':''}" data-c="${c}" title="${n}" aria-label="${n}" style="background:${c}"></button>`).join('');
+$('bdColors').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;bdColor=b.dataset.c;bdErase=false;$('bdErase').classList.remove('on');
+  $('bdColors').querySelectorAll('.sw2').forEach(x=>x.classList.toggle('on',x===b))});
+function bdDrawBg(){
+  bgx.fillStyle=bdDark?'#111318':'#ffffff';bgx.fillRect(0,0,1280,720);
+  if(bdImg){const s=Math.min(1280/bdImg.width,720/bdImg.height),w=bdImg.width*s,h=bdImg.height*s;
+    bgx.drawImage(bdImg,(1280-w)/2,(720-h)/2,w,h)}
+}
+function bdStroke(g,st){
+  g.save();g.lineCap='round';g.lineJoin='round';
+  g.globalCompositeOperation=st.erase?'destination-out':'source-over';
+  g.strokeStyle=st.color;
+  const pts=st.points;
+  if(pts.length===1){g.fillStyle=st.color;g.beginPath();g.arc(pts[0].x,pts[0].y,pts[0].w/2,0,7);g.fill()}
+  for(let i=1;i<pts.length;i++){g.lineWidth=(pts[i-1].w+pts[i].w)/2;g.beginPath();g.moveTo(pts[i-1].x,pts[i-1].y);g.lineTo(pts[i].x,pts[i].y);g.stroke()}
+  g.restore();
+}
+function bdRedraw(){igx.clearRect(0,0,1280,720);for(const st of bdStrokes)bdStroke(igx,st)}
+bdDrawBg();
+function bdPos(e){const r=bdInk.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*1280,y:(e.clientY-r.top)/r.height*720}}
+bdInk.addEventListener('pointerdown',e=>{
+  e.preventDefault();bdInk.setPointerCapture(e.pointerId);
+  const base=+$('bdW').value*(bdErase?3:1);
+  const w=base*(e.pressure>0?0.4+e.pressure*1.2:1);
+  bdCur={color:bdColor,erase:bdErase,points:[{...bdPos(e),w}]};
+  bdStrokes.push(bdCur);bdStroke(igx,bdCur);
+});
+bdInk.addEventListener('pointermove',e=>{
+  if(!bdCur)return;e.preventDefault();
+  const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+  const base=+$('bdW').value*(bdErase?3:1);
+  for(const ev of evs){
+    const w=base*(ev.pressure>0?0.4+ev.pressure*1.2:1);
+    const prev=bdCur.points[bdCur.points.length-1];
+    const pt={...bdPos(ev),w};bdCur.points.push(pt);
+    bdStroke(igx,{color:bdCur.color,erase:bdCur.erase,points:[prev,pt]});
+  }
+});
+const bdEnd=()=>{bdCur=null};
+bdInk.addEventListener('pointerup',bdEnd);bdInk.addEventListener('pointercancel',bdEnd);
+$('bdErase').onclick=()=>{bdErase=!bdErase;$('bdErase').classList.toggle('on',bdErase)};
+$('bdUndo').onclick=()=>{bdStrokes.pop();bdRedraw()};
+$('bdClear').onclick=()=>{if(bdStrokes.length&&!confirm('판서를 전부 지울까요?'))return;bdStrokes=[];bdRedraw()};
+$('bdDark').onclick=()=>{bdDark=!bdDark;$('bdDark').textContent=bdDark?'흰 칠판':'검은 칠판';
+  if(bdDark&&bdColor==='#111111')document.querySelector('[data-c="#ffffff"]').click();
+  if(!bdDark&&bdColor==='#ffffff')document.querySelector('[data-c="#111111"]').click();
+  bdDrawBg()};
+$('bdPhotoBtn').onclick=e=>{e.preventDefault();$('bdPhoto').click()};
+$('bdPhoto').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const img=new Image();img.onload=()=>{bdImg=img;bdDrawBg();URL.revokeObjectURL(img.src)};
+  img.src=URL.createObjectURL(f);e.target.value='';
+});
+function bdComposite(){
+  const c=document.createElement('canvas');c.width=1280;c.height=720;
+  const g=c.getContext('2d');g.drawImage(bdBg,0,0);g.drawImage(bdInk,0,0);return c;
+}
+$('bdSave').onclick=async()=>{
+  const blob=await new Promise(r=>bdComposite().toBlob(r,'image/png'));
+  const file=new File([blob],'airtv-판서.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch{}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='airtv-판서.png';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+};
+
+// ----- 송출 (PC 송출과 같은 서버 방식) -----
+let castOn=false,castEs=null,castId=null,castIce=[],castPeers=new Map(),castMedia=null,castRaf=0,castWake=null;
+let castSrcMode=store.get('airtv.castSrc','board');
+const castKey=store.get('airtv.castKey','')||(()=>{const k=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');store.set('airtv.castKey',k);return k})();
+const rndRoom=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('');
+$('castSrv').value=store.get('airtv.castSrv','');
+$('castRoom').value=store.get('airtv.castRoom','')||rndRoom();
+function castBase(){return $('castSrv').value.trim().replace(/\/+$/,'')}
+function castLink(){const b=castBase(),r=$('castRoom').value.trim().toUpperCase();
+  $('castLink').textContent=b?b+'/?r='+r:'서버 주소를 넣으면 여기에 나와요'}
+['castSrv','castRoom'].forEach(id=>$(id).addEventListener('input',()=>{
+  store.set('airtv.castSrv',$('castSrv').value.trim());store.set('airtv.castRoom',$('castRoom').value.trim().toUpperCase());castLink()}));
+castLink();
+$('castNewRoom').onclick=()=>{$('castRoom').value=rndRoom();$('castRoom').dispatchEvent(new Event('input'))};
+$('castCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('castLink').textContent);toast('주소를 복사했어요')}catch{toast('복사가 안 돼요. 주소를 길게 눌러 복사하세요')}};
+function castSrcUI(){$('castSrc').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.src===castSrcMode))}
+$('castSrc').addEventListener('click',e=>{const b=e.target.closest('[data-src]');if(!b||castOn)return;
+  castSrcMode=b.dataset.src;store.set('airtv.castSrc',castSrcMode);castSrcUI()});
+castSrcUI();
+const castSay=t=>{$('castMsg').textContent=t||''};
+function castListUI(){
+  $('castCnt').textContent=castPeers.size;
+  $('castList').textContent=castPeers.size?'· '+[...castPeers.values()].map(p=>p.name+(p.pc.connectionState==='connected'?'':' (연결 중)')).join(', '):'';
+}
+async function castStart(){
+  const base=castBase(),room=$('castRoom').value.trim().toUpperCase();
+  if(!base){castSay('송출 서버 주소를 넣어 주세요. PC 에어TV 송출 창의 인터넷 공개 주소예요.');return}
+  if(location.protocol==='https:'&&/^http:/i.test(base)){castSay('http 주소는 이 페이지에서 브라우저가 막아요. https 공개 주소(터널 주소)를 넣어 주세요.');return}
+  if(!/^[A-Z0-9]{4,12}$/.test(room)){castSay('방 코드는 영문·숫자 4~12자예요.');return}
+  $('castGo').disabled=true;castSay('시작하는 중…');
+  try{
+    const srcs=[];let camStream=null;
+    if(castSrcMode!=='board'){
+      camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});
+      srcs.push(camStream);const cv=$('castCam');cv.srcObject=camStream;cv.classList.remove('hide');await cv.play().catch(()=>{});
+    }
+    let micTrack=null;
+    if($('castMic').checked){
+      try{const m=await navigator.mediaDevices.getUserMedia({video:false,audio:{echoCancellation:true,noiseSuppression:true}});
+        srcs.push(m);micTrack=m.getAudioTracks()[0]}catch{castSay('마이크를 열지 못해 소리 없이 송출해요.')}
+    }
+    const comp=document.createElement('canvas');comp.width=1280;comp.height=720;
+    const g=comp.getContext('2d'),cv=$('castCam');
+    const draw=()=>{
+      g.fillStyle='#111318';g.fillRect(0,0,1280,720);
+      if(castSrcMode==='cam'&&cv.videoWidth){
+        const s=Math.max(1280/cv.videoWidth,720/cv.videoHeight),w=cv.videoWidth*s,h=cv.videoHeight*s;
+        g.drawImage(cv,(1280-w)/2,(720-h)/2,w,h);
+      }else{
+        g.drawImage(bdBg,0,0);g.drawImage(bdInk,0,0);
+        if(castSrcMode==='both'&&cv.videoWidth){
+          const w=320,h=180,x=1280-w-16,y=720-h-16;
+          g.fillStyle='#000';g.fillRect(x-3,y-3,w+6,h+6);g.drawImage(cv,x,y,w,h);
+        }
+      }
+      castRaf=requestAnimationFrame(draw);
+    };
+    draw();
+    const stream=comp.captureStream(15);
+    if(micTrack)stream.addTrack(micTrack);
+    const vt=stream.getVideoTracks()[0];if(vt)vt.contentHint='detail';
+    const r=await fetch(base+'/api/join',{method:'POST',headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify({role:'host',room,key:castKey})}).then(x=>x.json());
+    if(r.error==='taken')throw new Error('이미 다른 사람이 쓰는 방 코드예요. 새 방 코드를 눌러 주세요.');
+    if(!r.ok)throw new Error('서버에 입장하지 못했어요. 주소가 맞는지 확인해 주세요.');
+    castId=r.id;castIce=r.ice||[];castMedia={stream,srcs};
+    castOn=true;$('liveDot').classList.add('on');
+    $('castGo').textContent='■ 송출 중지';$('castGo').disabled=false;
+    castSay('송출 중이에요. 학생에게 위 주소를 알려 주세요.');
+    if(navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>castWake=w).catch(()=>{});
+    castEs=new EventSource(base+'/api/events?room='+room+'&id='+castId);
+    castEs.addEventListener('peer-join',e=>{const d=JSON.parse(e.data);
+      const p=castPeers.get(d.id);if(p&&p.pc.connectionState==='connected')return;castAddPeer(base,room,d.id,d.name)});
+    castEs.addEventListener('peer-left',e=>{const id=JSON.parse(e.data).id;
+      const p=castPeers.get(id);if(p){try{p.pc.close()}catch{}castPeers.delete(id);castListUI()}});
+    castEs.addEventListener('signal',e=>{const d=JSON.parse(e.data);const p=castPeers.get(d.from);
+      if(p)p.work=p.work.then(()=>castSignal(p,d.data)).catch(()=>{})});
+    castEs.onerror=()=>{if(castOn&&castEs.readyState===2){castSay('서버 연결이 끊겼어요. 송출을 다시 시작해 주세요.');castStop()}};
+  }catch(e){
+    castSay('시작하지 못했어요: '+(e.message||e.name));castCleanup();$('castGo').disabled=false;
+  }
+}
+function castSig(base,room,id,data){
+  const p=castPeers.get(id);if(!p)return;
+  p.send=p.send.then(()=>fetch(base+'/api/signal',{method:'POST',headers:{'Content-Type':'text/plain'},
+    body:JSON.stringify({room,id:castId,to:id,data})})).catch(()=>{});
+}
+async function castAddPeer(base,room,id,name){
+  const old=castPeers.get(id);if(old){try{old.pc.close()}catch{}castPeers.delete(id)}
+  const pc=new RTCPeerConnection({iceServers:castIce});
+  const p={pc,name,work:Promise.resolve(),send:Promise.resolve(),pend:[]};
+  castPeers.set(id,p);
+  castMedia.stream.getTracks().forEach(tr=>pc.addTrack(tr,castMedia.stream));
+  pc.onicecandidate=e=>{if(e.candidate)castSig(base,room,id,{cand:e.candidate})};
+  pc.onconnectionstatechange=()=>{castListUI();
+    if(pc.connectionState==='failed')castSay(name+' 학생과 직접 연결하지 못했어요. 네트워크가 막혀 있을 수 있어요.')};
+  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  castSig(base,room,id,{sdp:pc.localDescription});
+  for(const s of pc.getSenders())if(s.track&&s.track.kind==='video'){
+    try{const prm=s.getParameters();prm.encodings=prm.encodings&&prm.encodings.length?prm.encodings:[{}];
+      prm.encodings[0].maxBitrate=1200000;prm.degradationPreference='maintain-resolution';await s.setParameters(prm)}catch{}
+  }
+  castListUI();
+}
+async function castSignal(p,d){
+  if(d.sdp){await p.pc.setRemoteDescription(d.sdp);
+    for(const c of p.pend)await p.pc.addIceCandidate(c).catch(()=>{});p.pend=[]}
+  else if(d.cand){if(p.pc.remoteDescription)await p.pc.addIceCandidate(d.cand).catch(()=>{});else p.pend.push(d.cand)}
+}
+function castCleanup(){
+  cancelAnimationFrame(castRaf);
+  if(castEs){castEs.close();castEs=null}
+  for(const p of castPeers.values()){try{p.pc.close()}catch{}}
+  castPeers.clear();castListUI();
+  if(castMedia){castMedia.srcs.forEach(s=>s.getTracks().forEach(tr=>tr.stop()));
+    castMedia.stream.getTracks().forEach(tr=>tr.stop());castMedia=null}
+  const cv=$('castCam');cv.srcObject=null;cv.classList.add('hide');
+  if(castWake){castWake.release().catch(()=>{});castWake=null}
+  if(castId){const base=castBase(),room=$('castRoom').value.trim().toUpperCase();
+    try{fetch(base+'/api/leave',{method:'POST',headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify({room,id:castId}),keepalive:true})}catch{}
+    castId=null}
+}
+function castStop(){
+  const was=castOn;castOn=false;castCleanup();
+  $('liveDot').classList.remove('on');
+  $('castGo').textContent='▶ 송출 시작';$('castGo').disabled=false;
+  if(was)castSay('송출을 멈췄어요.');
+}
+$('castGo').onclick=()=>castOn?castStop():castStart();
+window.addEventListener('pagehide',()=>{if(castOn)castCleanup()});
 
 initSync();
 }
