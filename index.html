@@ -327,6 +327,13 @@ body.editing .add{display:flex}
     <p class="note">학생에게 알려줄 주소<br><b id="castLink" style="word-break:break-all;color:var(--ink)">-</b>
     <button id="castCopy" style="min-height:34px;margin-left:6px">복사</button></p>
     <p class="note">접속 학생 <b id="castCnt">0</b>명 <span id="castList"></span></p>
+    <details class="tipbox" id="castTurnBox" style="margin-top:10px"><summary><b style="display:inline">🛰 연결이 잘 안 될 때: TURN 중계 서버</b></summary>
+      <p class="note" style="margin-top:6px">학교·회사 와이파이나 일부 LTE에서는 폰끼리 직접 연결이 막혀요. TURN 서버를 넣어 두면 그 서버를 거쳐 영상을 보내요. 학생 쪽에는 송출할 때 자동으로 전달돼요.</p>
+      <input type="text" id="turnUrls" placeholder="turn:주소:3478, turns:주소:443" autocomplete="off" style="margin-top:8px;width:100%">
+      <div class="r" style="margin-top:6px"><input type="text" id="turnUser" placeholder="사용자 이름" autocomplete="off" style="flex:1"><input type="password" id="turnCred" placeholder="비밀번호" autocomplete="off" style="flex:1"></div>
+      <div class="r" style="margin-top:6px"><button id="turnSave" style="flex:1">저장</button><button id="turnTest" style="flex:1">연결 시험</button></div>
+      <p class="note" id="turnMsg"></p>
+    </details>
     <p class="note">연결은 이미 만들어 둔 구글 동기화 서버가 중계해요. 따로 서버나 공개 주소를 구할 필요가 없어요.
     학생은 위 주소를 열어 이름만 넣으면 들어와요. 아이폰 브라우저는 폰 화면 자체를 캡처할 수 없어서 송출 화면은 판서와 카메라로 구성돼요.</p>
   </div>
@@ -345,6 +352,7 @@ body.editing .add{display:flex}
     <button id="cvFull" style="flex:1">전체 화면</button>
     <button id="cvLeave" style="flex:1">나가기</button>
   </div>
+  <p class="note" id="cvStat" style="color:#aab;margin:0;min-height:1em"></p>
 </div>
 </main>
 
@@ -1036,23 +1044,64 @@ $('bdSave').onclick=async()=>{
 };
 
 // ----- 송출 (구글 동기화 서버가 연결만 중계, 영상은 폰에서 학생에게 직접) -----
-const CAST_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
-let castOn=false,castPollT=0,castPeers=new Map(),castMedia=null,castRaf=0,castWake=null,castRoomCur='';
+const CAST_STUN=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+let castTurn=store.get('airtv.castTurn',null);
+function castIce(t=castTurn){
+  const l=CAST_STUN.slice();
+  if(t&&t.urls&&t.urls.length)l.push({urls:t.urls,username:t.user||'',credential:t.cred||''});
+  return l;
+}
+function turnRead(){
+  const urls=$('turnUrls').value.split(/[\s,]+/).map(s=>s.trim()).filter(Boolean);
+  return urls.length?{urls,user:$('turnUser').value.trim(),cred:$('turnCred').value}:null;
+}
+const turnSay=t=>{$('turnMsg').textContent=t||''};
+if(castTurn){$('turnUrls').value=castTurn.urls.join(', ');$('turnUser').value=castTurn.user||'';$('turnCred').value=castTurn.cred||''}
+$('turnSave').onclick=()=>{
+  const t=turnRead();
+  if(t&&t.urls.some(u=>!/^turns?:/i.test(u))){turnSay('주소는 turn: 또는 turns: 로 시작해야 해요.');return}
+  castTurn=t;store.set('airtv.castTurn',t);
+  turnSay(t?'저장했어요. 다음 송출부터 써요.'+(castOn?' 지금 송출 중이면 멈췄다가 다시 시작해 주세요.':''):'TURN 서버를 지웠어요. 구글 STUN만 써요.');
+};
+// 중계(relay) 후보가 나오면 TURN 서버가 살아 있고 비밀번호도 맞다는 뜻
+$('turnTest').onclick=async()=>{
+  const t=turnRead();if(!t){turnSay('TURN 주소를 먼저 넣어 주세요.');return}
+  $('turnTest').disabled=true;turnSay('시험하는 중… (최대 8초)');
+  let pc;
+  try{
+    pc=new RTCPeerConnection({iceServers:castIce(t),iceTransportPolicy:'relay'});
+    pc.createDataChannel('t');
+    const ok=await new Promise(res=>{
+      const to=setTimeout(()=>res(false),8000);
+      pc.onicecandidate=e=>{if(e.candidate&&/ typ relay /.test(e.candidate.candidate)){clearTimeout(to);res(true)}
+        else if(!e.candidate){clearTimeout(to);res(false)}};
+      pc.createOffer().then(o=>pc.setLocalDescription(o)).catch(()=>{clearTimeout(to);res(false)});
+    });
+    turnSay(ok?'✅ TURN 서버가 응답했어요. 저장을 누르면 송출에 써요.':'❌ TURN 서버에서 응답이 없어요. 주소, 사용자 이름, 비밀번호를 확인해 주세요.');
+  }catch(e){turnSay('❌ 주소 형식이 맞지 않아요: '+(e.message||e.name))}
+  finally{try{pc&&pc.close()}catch{}$('turnTest').disabled=false}
+};
+let castOn=false,castPollT=0,castPeers=new Map(),castMedia=null,castRaf=0,castWake=null,castRoomCur='',castFrameT=0,castFails=0,castMsgBase='';
 let castSrcMode=store.get('airtv.castSrc','board');
 const castKey=store.get('airtv.castKey','')||(()=>{const k=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');store.set('airtv.castKey',k);return k})();
 const rndRoom=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('');
 $('castRoom').value=store.get('airtv.castRoom','')||rndRoom();
+// 응답이 없으면 15초 뒤 포기하고, 서버 오류(HTTP)나 JSON이 아닌 응답은 오류로 돌려준다
 async function castApi(action,extra,url){
   const u=url||L.syncUrl;
   if(!u)throw new Error('no-sync');
-  const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body:JSON.stringify({action,...extra}),redirect:'follow'});
-  return r.json();
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),15000);
+  try{
+    const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({action,...extra}),redirect:'follow',signal:ctl.signal});
+    if(!r.ok)throw new Error('http-'+r.status);
+    return await r.json();
+  }finally{clearTimeout(to)}
 }
 function castLink(){
   const r=$('castRoom').value.trim().toUpperCase();
   $('castSyncNote').textContent=L.syncUrl
-    ? '연결 중계: 구글 동기화 서버 (설정됨)'
+    ? '연결 중계: 구글 동기화 서버 (설정됨)'+(castTurn?' · TURN 서버 사용':'')
     : '먼저 위 ☁ 버튼에서 구글 동기화를 설정해 주세요. 그 서버가 학생 연결을 중계해요.';
   $('castLink').textContent=L.syncUrl
     ? location.origin+location.pathname+'?cast='+r+'&s='+encodeURIComponent(L.syncUrl)
@@ -1061,6 +1110,7 @@ function castLink(){
 $('castRoom').addEventListener('input',()=>{
   store.set('airtv.castRoom',$('castRoom').value.trim().toUpperCase());castLink()});
 castLink();
+$('turnSave').addEventListener('click',castLink);
 $('castNewRoom').onclick=()=>{$('castRoom').value=rndRoom();$('castRoom').dispatchEvent(new Event('input'))};
 $('castCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('castLink').textContent);toast('주소를 복사했어요')}catch{toast('복사가 안 돼요. 주소를 길게 눌러 복사하세요')}};
 function castSrcUI(){$('castSrc').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.src===castSrcMode))}
@@ -1068,25 +1118,38 @@ $('castSrc').addEventListener('click',e=>{const b=e.target.closest('[data-src]')
   castSrcMode=b.dataset.src;store.set('airtv.castSrc',castSrcMode);castSrcUI()});
 castSrcUI();
 const castSay=t=>{$('castMsg').textContent=t||''};
+const CAST_ST={connected:'',new:' (연결 중)',connecting:' (연결 중)',disconnected:' (다시 잇는 중)',failed:' (연결 실패)'};
 function castListUI(){
   $('castCnt').textContent=castPeers.size;
-  $('castList').textContent=castPeers.size?'· '+[...castPeers.values()].map(p=>p.name+(p.pc.connectionState==='connected'?'':' (연결 중)')).join(', '):'';
+  $('castList').textContent=castPeers.size?'· '+[...castPeers.values()].map(p=>p.name+(CAST_ST[p.pc.connectionState]??' (연결 중)')).join(', '):'';
 }
+function castWakeLock(){
+  if(castOn&&!castWake&&navigator.wakeLock&&document.visibilityState==='visible')
+    navigator.wakeLock.request('screen').then(w=>{castWake=w;w.addEventListener('release',()=>{if(castWake===w)castWake=null})}).catch(()=>{});
+}
+// 화면을 잠깐 떠났다 오면 화면 꺼짐 방지가 풀리므로 다시 걸고, 밀린 연결 신호를 바로 받는다
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&castOn){castWakeLock();castPollNow()}});
+window.addEventListener('online',()=>{if(castOn)castPollNow()});
+let castPollFn=null;
+function castPollNow(){if(castPollFn){clearTimeout(castPollT);castPollFn()}}
 async function castStart(){
   const room=$('castRoom').value.trim().toUpperCase();
   if(!L.syncUrl){castSay('먼저 위 ☁ 버튼에서 구글 동기화를 설정해 주세요.');return}
   if(!/^[A-Z0-9]{4,12}$/.test(room)){castSay('방 코드는 영문·숫자 4~12자예요.');return}
+  if(!window.RTCPeerConnection){castSay('이 브라우저는 송출을 지원하지 않아요. 사파리나 크롬 최신 버전으로 열어 주세요.');return}
   $('castGo').disabled=true;castSay('시작하는 중…');
   try{
     const srcs=[];
     if(castSrcMode!=='board'){
-      const camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});
+      let camStream;
+      try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false})}
+      catch(e){throw new Error(e.name==='NotAllowedError'?'카메라 사용이 허용되지 않았어요. 브라우저 설정에서 카메라를 허용하거나 ‘판서 화면’으로 바꿔 주세요.':'카메라를 열지 못했어요.')}
       srcs.push(camStream);const cv=$('castCam');cv.srcObject=camStream;cv.classList.remove('hide');await cv.play().catch(()=>{});
     }
-    let micTrack=null;
+    let micTrack=null,micNote='';
     if($('castMic').checked){
       try{const m=await navigator.mediaDevices.getUserMedia({video:false,audio:{echoCancellation:true,noiseSuppression:true}});
-        srcs.push(m);micTrack=m.getAudioTracks()[0]}catch{castSay('마이크를 열지 못해 소리 없이 송출해요.')}
+        srcs.push(m);micTrack=m.getAudioTracks()[0]}catch{micNote=' 마이크를 열지 못해 소리 없이 송출해요.'}
     }
     const comp=document.createElement('canvas');comp.width=1280;comp.height=720;
     const g=comp.getContext('2d'),cv=$('castCam');
@@ -1106,32 +1169,41 @@ async function castStart(){
     draw();castRaf=setInterval(draw,100);
     const stream=comp.captureStream(15);
     if(micTrack)stream.addTrack(micTrack);
-    const vt=stream.getVideoTracks()[0];if(vt){vt.contentHint='detail';if(vt.requestFrame)setInterval(()=>{if(castOn)try{vt.requestFrame()}catch{}},500)}
-    const r=await castApi('castHost',{room,key:castKey});
+    const vt=stream.getVideoTracks()[0];if(vt){vt.contentHint='detail';if(vt.requestFrame)castFrameT=setInterval(()=>{if(castOn)try{vt.requestFrame()}catch{}},500)}
+    let r;
+    try{r=await castApi('castHost',{room,key:castKey})}
+    catch{throw new Error('구글 동기화 서버에 닿지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.')}
     if(r.error==='taken')throw new Error('이미 다른 사람이 쓰는 방 코드예요. 새 방 코드를 눌러 주세요.');
     if(!r.ok)throw new Error('구글 동기화 서버에 연결하지 못했어요. Code.gs를 새 버전으로 다시 배포했는지 확인해 주세요.');
-    castMedia={stream,srcs};castRoomCur=room;castOn=true;
+    castMedia={stream,srcs};castRoomCur=room;castOn=true;castFails=0;
     $('liveDot').classList.add('on');
     $('castGo').textContent='■ 송출 중지';$('castGo').disabled=false;
-    castSay('송출 중이에요. 학생에게 위 주소를 알려 주세요. 학생이 들어오면 연결에 몇 초 걸려요.');
-    if(navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>castWake=w).catch(()=>{});
+    castMsgBase='송출 중이에요. 학생에게 위 주소를 알려 주세요. 학생이 들어오면 연결에 몇 초 걸려요.'+micNote;
+    castSay(castMsgBase);
+    castWakeLock();
     const poll=async()=>{
       if(!castOn)return;
       try{
         const pr=await castApi('castPoll',{room,id:'host',key:castKey});
+        if(!castOn)return;
         if(pr.ok){
+          if(castFails>=3)castSay(castMsgBase);
+          castFails=0;
           const seen=new Set();
           for(const v of pr.viewers||[]){seen.add(v.id);
             if(!castPeers.has(v.id))castAddPeer(room,v.id,v.name)}
-          for(const [id,p] of [...castPeers])if(!seen.has(id)&&p.pc.connectionState!=='connected'){
-            try{p.pc.close()}catch{}castPeers.delete(id)}
+          for(const [id,p] of [...castPeers])if(!seen.has(id)&&p.pc.connectionState!=='connected')castDropPeer(id);
           for(const m of pr.msgs||[]){const p=castPeers.get(m.from);
-            if(p)p.work=p.work.then(()=>castSignal(p,m.data)).catch(()=>{})}
+            if(p)p.work=p.work.then(()=>castSignal(room,m.from,p,m.data)).catch(()=>{})}
           castListUI();
-        }
-      }catch{}
-      castPollT=setTimeout(poll,2500);
+        }else castFails++;
+      }catch{castFails++}
+      if(!castOn)return;
+      if(castFails===3)castSay('구글 동기화 서버와 연결이 불안정해요. 이미 연결된 학생은 계속 보고 있어요. 새로 들어오는 학생은 잠시 기다려야 해요.');
+      // 서버가 계속 응답하지 않으면 최대 15초까지 간격을 늘린다
+      castPollT=setTimeout(poll,castFails?Math.min(15000,2500*2**Math.min(castFails,3)):2500);
     };
+    castPollFn=poll;
     poll();
   }catch(e){
     castSay('시작하지 못했어요: '+(e.message||e.name));castCleanup();$('castGo').disabled=false;
@@ -1141,31 +1213,73 @@ function castSig(room,id,data){
   const p=castPeers.get(id);if(!p)return;
   p.send=p.send.then(()=>castApi('castSend',{room,from:'host',key:castKey,to:id,data})).catch(()=>{});
 }
-async function castAddPeer(room,id,name){
-  const pc=new RTCPeerConnection({iceServers:CAST_ICE});
-  const p={pc,name,work:Promise.resolve(),send:Promise.resolve(),pend:[]};
+function castDropPeer(id){
+  const p=castPeers.get(id);if(!p)return;
+  clearTimeout(p.dT);try{p.pc.close()}catch{}castPeers.delete(id);
+}
+// 학생마다 연결 번호(gen)를 두어, 새 연결로 바꾼 뒤 늦게 도착한 옛 신호는 버린다
+async function castAddPeer(room,id,name,tries=0){
+  const old=castPeers.get(id);
+  if(old){clearTimeout(old.dT);try{old.pc.close()}catch{}}
+  const gen=(old?old.gen:0)+1;
+  const pc=new RTCPeerConnection({iceServers:castIce()});
+  const p={pc,name,gen,tries,restarts:0,dT:0,at:Date.now(),work:Promise.resolve(),send:old?old.send:Promise.resolve(),pend:[]};
   castPeers.set(id,p);
   castMedia.stream.getTracks().forEach(tr=>pc.addTrack(tr,castMedia.stream));
-  pc.onicecandidate=e=>{if(e.candidate)castSig(room,id,{cand:e.candidate})};
-  pc.onconnectionstatechange=()=>{castListUI();
-    if(pc.connectionState==='failed')castSay(name+' 학생과 직접 연결하지 못했어요. 네트워크가 막혀 있을 수 있어요.')};
-  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-  castSig(room,id,{sdp:pc.localDescription});
-  for(const s of pc.getSenders())if(s.track&&s.track.kind==='video'){
-    try{const prm=s.getParameters();prm.encodings=prm.encodings&&prm.encodings.length?prm.encodings:[{}];
-      prm.encodings[0].maxBitrate=1200000;prm.degradationPreference='maintain-resolution';await s.setParameters(prm)}catch{}
-  }
+  pc.onicecandidate=e=>{if(e.candidate&&castPeers.get(id)===p)castSig(room,id,{cand:e.candidate,gen})};
+  pc.onconnectionstatechange=()=>{
+    if(castPeers.get(id)!==p)return;
+    castListUI();
+    const st=pc.connectionState;
+    clearTimeout(p.dT);
+    if(st==='connected'){p.restarts=0;p.tries=0}
+    // 잠깐 끊김은 브라우저가 스스로 잇기도 하므로 6초 기다렸다가 ICE를 다시 시작한다
+    else if(st==='disconnected')p.dT=setTimeout(()=>castRecover(room,id,p),6000);
+    else if(st==='failed')castRecover(room,id,p);
+  };
+  try{
+    const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+    castSig(room,id,{sdp:pc.localDescription,gen,ice:castIce()});
+    for(const s of pc.getSenders())if(s.track&&s.track.kind==='video'){
+      try{const prm=s.getParameters();prm.encodings=prm.encodings&&prm.encodings.length?prm.encodings:[{}];
+        prm.encodings[0].maxBitrate=1200000;prm.degradationPreference='maintain-resolution';await s.setParameters(prm)}catch{}
+    }
+  }catch{castRecover(room,id,p)}
   castListUI();
 }
-async function castSignal(p,d){
-  if(d.sdp){await p.pc.setRemoteDescription(d.sdp);
+// 1단계: 같은 연결에서 ICE 재시작 2번, 2단계: 연결을 새로 만들기 2번, 그래도 안 되면 안내
+async function castRecover(room,id,p){
+  if(!castOn||castPeers.get(id)!==p)return;
+  const st=p.pc.connectionState;
+  if(st==='connected')return;
+  if(p.restarts<2&&st!=='closed'){
+    p.restarts++;
+    try{
+      const o=await p.pc.createOffer({iceRestart:true});await p.pc.setLocalDescription(o);
+      castSig(room,id,{sdp:p.pc.localDescription,gen:p.gen,ice:castIce()});
+      clearTimeout(p.dT);p.dT=setTimeout(()=>castRecover(room,id,p),15000);
+      return;
+    }catch{}
+  }
+  if(p.tries<2){castAddPeer(room,id,p.name,p.tries+1);return}
+  castSay(p.name+' 학생과 연결하지 못했어요. '+(castTurn
+    ?'TURN 서버 설정을 확인하거나 학생에게 다른 네트워크(와이파이↔LTE)로 바꿔 보라고 해 주세요.'
+    :'학교·회사 와이파이처럼 막힌 네트워크일 수 있어요. 아래 ‘TURN 중계 서버’를 설정하면 대부분 해결돼요.'));
+}
+async function castSignal(room,id,p,d){
+  // 학생이 다시 연결해 달라고 하면(페이지 새로고침, 연결 실패) 새 연결을 만든다
+  if(d.re){if(castPeers.get(id)===p&&Date.now()-p.at>5000&&p.pc.connectionState!=='connected')castAddPeer(room,id,p.name);return}
+  if(d.gen!=null&&d.gen!==p.gen)return;
+  if(d.sdp){
+    if(d.sdp.type!=='answer'||p.pc.signalingState!=='have-local-offer')return;
+    await p.pc.setRemoteDescription(d.sdp);
     for(const c of p.pend)await p.pc.addIceCandidate(c).catch(()=>{});p.pend=[]}
   else if(d.cand){if(p.pc.remoteDescription)await p.pc.addIceCandidate(d.cand).catch(()=>{});else p.pend.push(d.cand)}
 }
 function castCleanup(){
-  clearInterval(castRaf);clearTimeout(castPollT);
-  for(const p of castPeers.values()){try{p.pc.close()}catch{}}
-  castPeers.clear();castListUI();
+  clearInterval(castRaf);clearInterval(castFrameT);clearTimeout(castPollT);castPollFn=null;
+  for(const id of [...castPeers.keys()])castDropPeer(id);
+  castListUI();
   if(castMedia){castMedia.srcs.forEach(s=>s.getTracks().forEach(tr=>tr.stop()));
     castMedia.stream.getTracks().forEach(tr=>tr.stop());castMedia=null}
   const cv=$('castCam');cv.srcObject=null;cv.classList.add('hide');
@@ -1187,55 +1301,93 @@ window.addEventListener('pagehide',()=>{if(castOn)castCleanup()});
   const room=(q.get('cast')||'').toUpperCase(),srv=q.get('s')||'';
   if(!room||!srv)return;
   const view=$('castView');view.classList.remove('hide');
-  let myId=null,pc=null,pollT=0,pend=[],sendQ=Promise.resolve();
-  const say=t=>{$('cvMsg').textContent=t||''};
+  let myId=null,pc=null,gen=null,snd=false,pollT=0,pend=[],sendQ=Promise.resolve(),on=false,fails=0,bad=0,lastOffer=0,reT=0;
+  const say=t=>{$('cvMsg').textContent=t||'';$('cvStat').textContent=t||''};
   const send=data=>{sendQ=sendQ.then(()=>castApi('castSend',{room,from:myId,to:'host',data},srv)).catch(()=>{})};
+  const join=async()=>{
+    const r=await castApi('castViewer',{room,name:$('cvName').value.trim()||'학생'},srv);
+    if(r.error==='full')throw new Error('학생이 가득 찼어요 (10명).');
+    if(!r.ok)throw new Error('연결하지 못했어요. 주소를 다시 확인해 주세요.');
+    myId=r.id;return r;
+  };
+  // 강사가 보낸 연결 제안(offer)마다: 연결 번호가 바뀌었거나 기존 연결이 죽었으면 새로 만들고, 아니면 같은 연결에서 다시 잇는다
+  const newPc=ice=>{
+    if(pc)try{pc.close()}catch{}
+    const c=new RTCPeerConnection({iceServers:ice&&ice.length?ice:CAST_STUN});
+    pc=c;pend=[];
+    c.ontrack=e=>{const v=$('cvVideo');if(v.srcObject!==e.streams[0]){v.muted=!snd;v.srcObject=e.streams[0];v.play().catch(()=>{})}
+      v.classList.remove('hide');$('cvJoin').classList.add('hide');$('cvBar').classList.remove('hide')};
+    c.onicecandidate=e=>{if(e.candidate&&pc===c)send({cand:e.candidate,gen})};
+    c.onconnectionstatechange=()=>{
+      if(pc!==c)return;
+      const st=c.connectionState;
+      clearTimeout(reT);
+      if(st==='connected')say('');
+      else if(st==='disconnected')say('연결이 잠시 끊겼어요. 다시 잇는 중…');
+      else if(st==='failed'){say('연결이 끊겼어요. 다시 연결하는 중…');askAgain()}
+      kick();
+    };
+    return c;
+  };
+  // 실패했는데 강사 쪽에서 새 제안이 20초 안에 오지 않으면 새 연결을 요청한다
+  const askAgain=()=>{clearTimeout(reT);reT=setTimeout(()=>{
+    if(!on||!pc||pc.connectionState==='connected')return;
+    if(Date.now()-lastOffer>20000){send({re:1});say('강사에게 다시 연결을 요청했어요…')}
+    askAgain()},20000)};
+  const handle=async d=>{
+    if(d.sdp&&d.sdp.type==='offer'){
+      lastOffer=Date.now();
+      if(!pc||d.gen!==gen||pc.connectionState==='closed'||pc.signalingState==='closed'){gen=d.gen;newPc(d.ice)}
+      await pc.setRemoteDescription(d.sdp);
+      for(const c of pend)await pc.addIceCandidate(c).catch(()=>{});pend=[];
+      const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+      send({sdp:pc.localDescription,gen});
+    }else if(d.cand){
+      if(d.gen!=null&&d.gen!==gen)return;
+      if(pc&&pc.remoteDescription)await pc.addIceCandidate(d.cand).catch(()=>{});else pend.push(d.cand);
+    }
+  };
+  // 연결 중이면 2초마다, 연결된 뒤에는 자리 유지 겸 10초마다 서버를 확인한다 (강사가 다시 잇자고 할 때 받기 위해)
+  const poll=async()=>{
+    if(!on)return;
+    try{
+      const pr=await castApi('castPoll',{room,id:myId},srv);
+      if(!on)return;
+      if(pr.ok){fails=0;bad=0;
+        for(const m of pr.msgs||[])await handle(m.data).catch(()=>{});
+      }else if(++bad>=3){ // 서버가 이 학생을 잊었으면(오래 끊겼던 경우) 다시 들어간다
+        bad=0;await join();gen=null;if(pc)try{pc.close()}catch{}pc=null;say('다시 들어가는 중…');
+      }
+    }catch{if(++fails===3)say('인터넷 연결이 불안정해요. 다시 시도하는 중…')}
+    if(!on)return;
+    const ok=pc&&pc.connectionState==='connected';
+    pollT=setTimeout(poll,ok?10000:fails?Math.min(15000,2000*2**Math.min(fails,3)):2000);
+  };
+  const kick=()=>{if(on){clearTimeout(pollT);pollT=setTimeout(poll,300)}};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')kick()});
+  window.addEventListener('online',kick);
   $('cvGo').onclick=async()=>{
     $('cvGo').disabled=true;say('들어가는 중…');
+    if(!window.RTCPeerConnection){say('이 브라우저로는 볼 수 없어요. 사파리나 크롬 최신 버전으로 열어 주세요.');$('cvGo').disabled=false;return}
     try{
-      const r=await castApi('castViewer',{room,name:$('cvName').value.trim()||'학생'},srv);
-      if(r.error==='full')throw new Error('학생이 가득 찼어요 (10명).');
-      if(!r.ok)throw new Error('연결하지 못했어요. 주소를 다시 확인해 주세요.');
-      myId=r.id;
+      let r;
+      try{r=await join()}catch(e){throw e.message&&!/^http-|abort|fetch|network|load/i.test(e.message)?e:new Error('서버에 닿지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.')}
       say(r.hostOnline?'강사와 연결하는 중… 몇 초 걸려요.':'강사가 아직 송출을 시작하지 않았어요. 시작하면 자동으로 연결돼요.');
-      pc=new RTCPeerConnection({iceServers:CAST_ICE});
-      pc.ontrack=e=>{const v=$('cvVideo');v.muted=true;v.srcObject=e.streams[0];v.classList.remove('hide');
-        $('cvJoin').classList.add('hide');$('cvBar').classList.remove('hide');v.play().catch(()=>{})};
-      pc.onicecandidate=e=>{if(e.candidate)send({cand:e.candidate})};
-      pc.onconnectionstatechange=()=>{
-        if(pc.connectionState==='connected'){clearTimeout(pollT);
-          pollT=setTimeout(function beat(){ // 자리 유지 신호만 가끔
-            castApi('castPoll',{room,id:myId},srv).catch(()=>{});
-            if(pc&&pc.connectionState==='connected')pollT=setTimeout(beat,30000)},30000)}
-        if(pc.connectionState==='failed')say('직접 연결하지 못했어요. 네트워크를 바꿔 보세요.');
-      };
-      const poll=async()=>{
-        try{
-          const pr=await castApi('castPoll',{room,id:myId},srv);
-          if(pr.ok)for(const m of pr.msgs||[]){
-            const d=m.data;
-            if(d.sdp){await pc.setRemoteDescription(d.sdp);
-              for(const c of pend)await pc.addIceCandidate(c).catch(()=>{});pend=[];
-              const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
-              send({sdp:pc.localDescription})}
-            else if(d.cand){if(pc.remoteDescription)await pc.addIceCandidate(d.cand).catch(()=>{});else pend.push(d.cand)}
-          }
-        }catch{}
-        if(pc&&pc.connectionState!=='connected')pollT=setTimeout(poll,2000);
-      };
+      on=true;
       poll();
     }catch(e){say(e.message||'들어가지 못했어요.');$('cvGo').disabled=false}
   };
-  $('cvSound').onclick=()=>{const v=$('cvVideo');v.muted=false;v.play().catch(()=>{});$('cvSound').textContent='🔊 소리 켜짐'};
+  $('cvSound').onclick=()=>{const v=$('cvVideo');snd=true;v.muted=false;v.play().catch(()=>{});$('cvSound').textContent='🔊 소리 켜짐'};
   $('cvFull').onclick=()=>{const v=$('cvVideo');
     if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();
     else if(v.requestFullscreen)v.requestFullscreen().catch(()=>{})};
   $('cvLeave').onclick=()=>{
-    clearTimeout(pollT);
+    on=false;clearTimeout(pollT);clearTimeout(reT);
     if(myId)castApi('castLeave',{room,id:myId},srv).catch(()=>{});
     if(pc)pc.close();pc=null;
     view.classList.add('hide');
   };
+  window.addEventListener('pagehide',()=>{if(on&&myId)castApi('castLeave',{room,id:myId},srv).catch(()=>{})});
 })();
 
 $('reloadBtn').onclick=()=>location.reload();
